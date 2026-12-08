@@ -2118,6 +2118,13 @@ async function handleApi(request, response, url) {
         const password = typeof body.password === 'string' ? body.password : '';
         const attemptKey = getLoginAttemptKey(username);
         await checkLoginRate(attemptKey);
+        const existingOwnerMembership = await supabaseRequest(
+            'facturapro_memberships',
+            `select=user_id&empresa_id=eq.${encodeURIComponent('legacy-company')}&role=eq.owner&limit=1`
+        );
+        if (existingOwnerMembership.length) {
+            return jsonResponse(response, 409, { error: 'La cuenta anterior ya fue migrada. Inicia sesión con tu correo.' });
+        }
         const admin = await getAdmin();
         if (!admin) return jsonResponse(response, 409, { error: 'No se encontró una cuenta anterior para migrar.' });
         const candidate = await scrypt(password, admin.salt, 64);

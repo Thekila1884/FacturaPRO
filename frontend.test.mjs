@@ -4,8 +4,16 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const html = readFileSync(new URL('./sistema_de_facturaci_n_comercial_panam_usd_itbms.html', import.meta.url), 'utf8');
+const landing = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const inlineScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0]?.[1];
 assert.ok(inlineScript, 'The app must contain its inline script');
+
+test('public landing includes the VENDORS signature linked to its website', () => {
+    assert.match(
+        landing,
+        /<a href="https:\/\/vendedores\.site" target="_blank" rel="noopener noreferrer">BY VENDORS, S\.A\.<\/a>/
+    );
+});
 
 test('plans module shows the three monthly plans and is reachable from navigation', async () => {
     for (const text of [

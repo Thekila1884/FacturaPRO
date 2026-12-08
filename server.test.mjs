@@ -1084,4 +1084,15 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     assert.deepEqual((await api('/api/invoices')).invoices.map(item => item.id), ['preserved-legacy-invoice']);
     assert.equal(tables.facturapro_companies.find(company => company.id === 'legacy-company').name,
         'Empresa anterior actualizada');
+    const repeatedMigration = await api('/api/auth/migrate', {
+        method: 'POST',
+        body: {
+            username: 'oldadmin',
+            email: 'migrated-owner@example.test',
+            companyName: 'Empresa anterior actualizada',
+            password: legacyPassword
+        },
+        expected: 409
+    });
+    assert.match(repeatedMigration.error, /ya fue migrada/);
 });
