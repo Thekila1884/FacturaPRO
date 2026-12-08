@@ -110,6 +110,44 @@ test('login is prefilled with the owner email but accepts invited collaborator e
     );
 });
 
+test('legacy migration accepts the old username and password without imposing new-password rules', () => {
+    const makeElement = () => ({
+        classList: {
+            toggle() {},
+            add() {},
+            remove() {}
+        },
+        value: '',
+        type: '',
+        textContent: ''
+    });
+    const ids = [
+        'auth-view', 'app-header', 'main-workspace', 'auth-title', 'auth-description',
+        'auth-submit', 'auth-password-hint', 'auth-password', 'auth-username-group',
+        'auth-username', 'auth-username-label', 'auth-password-label', 'auth-setup-token-group', 'auth-setup-token',
+        'auth-company-group', 'auth-company-name', 'auth-migration-email-group',
+        'auth-migration-email', 'auth-error'
+    ];
+    const elements = Object.fromEntries(ids.map(id => [id, makeElement()]));
+    elements['auth-username'].value = 'Emanuel.cedeno@vendedores.site';
+    elements['auth-migration-email'].readOnly = true;
+    const context = createAppContext(elements);
+    context.lucide = { createIcons() {} };
+    vm.runInContext("authMode = 'migration'; showAuthView()", context);
+
+    assert.equal(elements['auth-username'].type, 'text');
+    assert.equal(elements['auth-username'].value, '');
+    assert.equal(elements['auth-username'].readOnly, false);
+    assert.equal(elements['auth-migration-email'].value, 'Emanuel.cedeno@vendedores.site');
+    assert.equal(elements['auth-migration-email'].readOnly, true);
+    assert.equal(elements['auth-password'].minLength, 1);
+    assert.equal(elements['auth-password'].autocomplete, 'current-password');
+
+    elements['auth-username'].value = 'admin-anterior';
+    vm.runInContext('showAuthView()', context);
+    assert.equal(elements['auth-username'].value, 'admin-anterior');
+});
+
 function createAppContext(elements = {}, documentOverrides = {}) {
     const context = vm.createContext({
         document: {

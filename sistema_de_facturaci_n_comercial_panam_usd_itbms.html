@@ -1874,8 +1874,10 @@
                 ? 'Crear empresa e ingresar'
                 : migration ? 'Migrar cuenta e ingresar'
                     : passwordSetup ? 'Guardar contraseña' : 'Iniciar sesión';
-            document.getElementById('auth-password-hint').classList.toggle('hidden', !setup);
-            document.getElementById('auth-password').autocomplete = setup || passwordSetup ? 'new-password' : 'current-password';
+            document.getElementById('auth-password-hint').classList.toggle('hidden', !setup && !passwordSetup);
+            const passwordInput = document.getElementById('auth-password');
+            passwordInput.autocomplete = setup || passwordSetup ? 'new-password' : 'current-password';
+            passwordInput.minLength = setup || passwordSetup ? 12 : 1;
             document.getElementById('auth-username-group').classList.toggle('hidden', passwordSetup);
             document.getElementById('auth-username').required = !passwordSetup;
             document.getElementById('auth-password-label').textContent = passwordSetup ? 'Nueva contraseña' : 'Contraseña';
@@ -1885,12 +1887,16 @@
             document.getElementById('auth-company-name').required = setup || migration;
             document.getElementById('auth-migration-email-group').classList.toggle('hidden', !migration);
             document.getElementById('auth-migration-email').required = migration;
+            const usernameInput = document.getElementById('auth-username');
             document.getElementById('auth-username-label').textContent = migration ? 'Usuario anterior' : 'Correo electrónico';
-            document.getElementById('auth-username').type = migration ? 'text' : 'email';
-            document.getElementById('auth-username').maxLength = migration ? 60 : 254;
-            document.getElementById('auth-username').readOnly = migration;
-            if (!migration && !document.getElementById('auth-username').value) {
-                document.getElementById('auth-username').value = authorizedLoginEmail;
+            if (migration && usernameInput.type !== 'text') usernameInput.value = '';
+            if (!migration && usernameInput.type === 'text') usernameInput.value = authorizedLoginEmail;
+            usernameInput.type = migration ? 'text' : 'email';
+            usernameInput.maxLength = migration ? 60 : 254;
+            usernameInput.readOnly = false;
+            usernameInput.placeholder = migration ? 'Usuario anterior' : 'correo@empresa.com';
+            if (!migration && !usernameInput.value) {
+                usernameInput.value = authorizedLoginEmail;
             }
             if (!setup) document.getElementById('auth-setup-token').value = '';
             document.getElementById('auth-migration-email').value = authorizedLoginEmail;
