@@ -377,6 +377,15 @@ function validateInvoice(input) {
     if (input.title !== undefined && (typeof input.title !== 'string' || input.title.length > 200)) {
         fail('El título de la factura debe ser texto de hasta 200 caracteres.');
     }
+    const paymentMethod = input.paymentMethod ?? (
+        typeof input.paymentTerms === 'string' && Object.hasOwn(defaultPaymentDetails, input.paymentTerms)
+            ? input.paymentTerms
+            : ''
+    );
+    if (typeof paymentMethod !== 'string' ||
+        (paymentMethod && !Object.hasOwn(defaultPaymentDetails, paymentMethod))) {
+        fail('El método de pago de la factura no es válido.');
+    }
     return {
         id: typeof input.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(input.id)
             ? input.id
@@ -387,6 +396,7 @@ function validateInvoice(input) {
         date,
         dueDate,
         paymentTerms: typeof input.paymentTerms === 'string' ? input.paymentTerms.slice(0, 200) : 'Contado',
+        paymentMethod,
         client,
         items,
         discountType,
@@ -402,6 +412,11 @@ function validateInvoice(input) {
         },
         updatedAt: new Date().toISOString()
     };
+}
+
+function getInvoicePaymentMethod(invoice) {
+    const method = invoice.paymentMethod || invoice.paymentTerms;
+    return Object.hasOwn(defaultPaymentDetails, method) ? method : '';
 }
 
 function validateClients(input) {
@@ -631,6 +646,11 @@ function validateContract(input, client, existing = null) {
     if (sendInvoiceEmail && !generateInvoices) {
         fail('Activa la generación automática de facturas antes de habilitar el envío por correo.');
     }
+    const paymentMethod = input.paymentMethod ?? existing?.paymentMethod ?? '';
+    if (typeof paymentMethod !== 'string' ||
+        (paymentMethod && !Object.hasOwn(defaultPaymentDetails, paymentMethod))) {
+        fail('El método de pago del contrato no es válido.');
+    }
     const invoiceTitle = input.invoiceTitle ?? existing?.invoiceTitle ?? '';
     if (typeof invoiceTitle !== 'string' || invoiceTitle.length > 200) {
         fail('El título de la factura debe ser texto de hasta 200 caracteres.');
@@ -658,6 +678,7 @@ function validateContract(input, client, existing = null) {
         generateInvoices,
         sendInvoiceEmail,
         billItbms,
+        paymentMethod,
         monthlyAmount,
         dueDay: existing?.dueDay || 1,
         startDate,
@@ -1214,7 +1235,7 @@ function createInvoicePdf(invoice, issuer) {
             margin + cardWidth + gap,
             y,
             cardWidth,
-            'Facturar a',
+            'Facturar a (guía)',
             clientLines
         );
         y += Math.max(detailsHeight, clientHeight) + 25;
@@ -1306,12 +1327,16 @@ function createInvoicePdf(invoice, issuer) {
         });
         y += 22;
 
-        const paymentInstruction = issuer.paymentDetails?.[invoice.paymentTerms] ||
-            (invoice.paymentTerms === achPaymentMethod ? issuer.achDetails : '') ||
-            '';
+        const paymentMethod = getInvoicePaymentMethod(invoice);
+        const paymentInstruction = paymentMethod
+            ? issuer.paymentDetails?.[paymentMethod] ||
+                (paymentMethod === achPaymentMethod ? issuer.achDetails : '') ||
+                ''
+            : '';
         const auxiliaryLines = [
             ...(invoice.notes ? [`Notas: ${invoice.notes}`] : []),
-            ...(paymentInstruction ? [`${invoice.paymentTerms}: ${paymentInstruction}`] : [])
+            ...(paymentMethod ? [`Método de pago: ${paymentMethod}`] : []),
+            ...(paymentInstruction ? [`Instrucciones: ${paymentInstruction}`] : [])
         ];
         const auxiliaryWidth = 250;
         const auxiliaryTextHeight = auxiliaryLines.reduce((sum, line) => sum +
@@ -1421,6 +1446,16 @@ function escapeEmailHtml(value) {
 }
 
 function createInvoiceEmailContent(invoice, issuer) {
+    const paymentMethod = getInvoicePaymentMethod(invoice);
+    const paymentInstruction = paymentMethod
+        ? issuer.paymentDetails?.[paymentMethod] ||
+            (paymentMethod === achPaymentMethod ? issuer.achDetails : '') ||
+            ''
+        : '';
+    const paymentDetails = [
+        paymentMethod ? `Método de pago: ${paymentMethod}` : '',
+        paymentInstruction ? `Instrucciones: ${paymentInstruction}` : ''
+    ].filter(Boolean).join('\n');
     const itemRows = invoice.items.map(item => `
         <tr>
             <td style="padding:12px 0;border-bottom:1px solid #e2e8f0;color:#334155;font-size:14px;">
@@ -1492,6 +1527,7 @@ function createInvoiceEmailContent(invoice, issuer) {
                         </table>
                     </td>
                 </tr>
+                ${paymentDetails ? `<tr><td style="padding:0 32px 16px;color:#334155;font-size:13px;line-height:1.6;"><strong>Datos para pagar</strong><br>${escapeEmailHtml(paymentDetails).replace(/\n/g, '<br>')}</td></tr>` : ''}
                 <tr>
                     <td style="padding:16px 32px 8px;">
                         <h2 style="margin:0 0 8px;color:#0f172a;font-size:15px;">Resumen de cargos</h2>
@@ -1537,6 +1573,7 @@ Te compartimos tu factura ${invoice.number}, emitida por ${issuer.name}.
 
 Fecha de emisión: ${formatInvoicePdfDate(invoice.date)}
 Fecha de vencimiento: ${formatInvoicePdfDate(invoice.dueDate)}
+${paymentDetails ? `\n${paymentDetails}\n` : ''}
 Total a pagar: ${formatInvoicePdfMoney(invoice.totals.grandTotal)} USD
 
 Resumen de cargos:
@@ -1683,7 +1720,7 @@ async function getNextContractInvoiceNumber(session, invoices, clientName) {
     const lastNumber = invoices.reduce((max, invoice) => {
         const match = String(invoice.number || '').match(/^C-FAC-(\d+)-/i);
         return match ? Math.max(max, Number(match[1])) : max;
-    }, -1);
+    }, 0);
     const counterKey = 'contract-invoice-sequence';
     const rows = await companyRequest(
         session,
@@ -1693,7 +1730,7 @@ async function getNextContractInvoiceNumber(session, invoices, clientName) {
     const storedNextNumber = Number(rows[0]?.value);
     const sequence = Math.max(
         lastNumber + 1,
-        Number.isSafeInteger(storedNextNumber) && storedNextNumber >= 0 ? storedNextNumber : 0
+        Number.isSafeInteger(storedNextNumber) && storedNextNumber >= 1 ? storedNextNumber : 1
     );
     await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
         method: 'POST',
@@ -1703,16 +1740,39 @@ async function getNextContractInvoiceNumber(session, invoices, clientName) {
     return `C-FAC-${String(sequence).padStart(4, '0')}-${getClientInitials(clientName)}`;
 }
 
-async function ensureContractInvoiceNumber(session, invoice) {
-    if (/^C-FAC-\d+-[A-Z0-9]+$/i.test(invoice.number)) return invoice;
-    const number = await getNextContractInvoiceNumber(
-        session,
-        await listInvoices(session),
-        invoice.client?.name
-    );
-    const updatedInvoice = { ...invoice, number, updatedAt: new Date().toISOString() };
+async function ensureContractInvoiceNumber(session, invoice, contract = null, invoices = null) {
+    const numberMatch = String(invoice.number || '').match(/^C-FAC-(\d+)-[A-Z0-9]+$/i);
+    const shouldRenumber = !numberMatch || Number(numberMatch[1]) === 0;
+    const paymentMethod = invoice.paymentMethod || contract?.paymentMethod || getInvoicePaymentMethod(invoice);
+    if (!shouldRenumber && paymentMethod === invoice.paymentMethod) return invoice;
+    const number = shouldRenumber
+        ? await getNextContractInvoiceNumber(
+            session,
+            invoices || await listInvoices(session),
+            invoice.client?.name
+        )
+        : invoice.number;
+    const updatedInvoice = { ...invoice, number, paymentMethod, updatedAt: new Date().toISOString() };
     await saveInvoice(session, updatedInvoice);
     return updatedInvoice;
+}
+
+async function normalizeContractInvoiceNumbers(session, invoices, contracts) {
+    let normalized = invoices;
+    const contractsById = new Map(contracts.map(contract => [contract.id, contract]));
+    for (const invoice of invoices) {
+        const match = String(invoice.number || '').match(/^C-FAC-0+-[A-Z0-9]+$/i);
+        if (!match) continue;
+        const contract = contractsById.get(invoice.automaticContract?.contractId);
+        const updatedInvoice = await ensureContractInvoiceNumber(
+            session,
+            invoice,
+            contract,
+            normalized
+        );
+        normalized = normalized.map(item => item.id === updatedInvoice.id ? updatedInvoice : item);
+    }
+    return normalized;
 }
 
 async function createContractInvoice(contract, charge, date, catalogClient, invoices, session) {
@@ -1733,6 +1793,7 @@ async function createContractInvoice(contract, charge, date, catalogClient, invo
             dueDate: charge.dueDate,
             title: contract.invoiceTitle || 'Factura de contrato',
             paymentTerms: `Contrato recurrente · cada ${contract.billingIntervalDays} días`,
+            paymentMethod: contract.paymentMethod || '',
             client: {
                 name: clientName,
                 ruc: catalogClient?.ruc || contract.clientRuc || '',
@@ -1809,7 +1870,12 @@ async function executeContractInvoiceAutomationForCompany(today, companyId) {
                     throw new Error('El identificador de factura automática está asociado a otro origen.');
                 }
                 if (invoice.automaticContract.email.status !== 'sent') {
-                    invoice = await ensureContractInvoiceNumber(session, invoice);
+                    invoice = await ensureContractInvoiceNumber(
+                        session,
+                        invoice,
+                        contract,
+                        [...invoiceById.values()]
+                    );
                     invoiceById.set(invoice.id, invoice);
                 }
 
@@ -2350,10 +2416,15 @@ async function handleApi(request, response, url) {
         return jsonResponse(response, 201, { invitation: { email, role: 'member' } });
     }
     if (method === 'GET' && path === '/api/bootstrap') {
-        const [issuer, invoices] = await Promise.all([getIssuer(session), listInvoices(session)]);
+        const [issuer, invoices, contracts] = await Promise.all([
+            getIssuer(session),
+            listInvoices(session),
+            listContracts(session)
+        ]);
+        const normalizedInvoices = await normalizeContractInvoiceNumbers(session, invoices, contracts);
         return jsonResponse(response, 200, {
             issuer,
-            invoices,
+            invoices: normalizedInvoices,
             resendConfigured,
             company: { id: session.companyId, plan: session.plan, role: session.role }
         });
@@ -2437,7 +2508,7 @@ async function handleApi(request, response, url) {
         if (invoice.automaticContract.email.status === 'sent') {
             return jsonResponse(response, 200, { invoice, created, emailed: false, alreadySent: true });
         }
-        invoice = await ensureContractInvoiceNumber(session, invoice);
+        invoice = await ensureContractInvoiceNumber(session, invoice, contract);
         try {
             const sentInvoice = await sendInvoiceWithStatus(invoice, await getIssuer(session), session);
             return jsonResponse(response, 200, { invoice: sentInvoice, created, emailed: true });
@@ -2591,7 +2662,8 @@ async function handleApi(request, response, url) {
             return jsonResponse(response, 409, { error: 'La factura ya fue enviada por correo.' });
         }
         try {
-            const numberedInvoice = await ensureContractInvoiceNumber(session, invoice);
+            const contract = await getContract(session, invoice.automaticContract.contractId);
+            const numberedInvoice = await ensureContractInvoiceNumber(session, invoice, contract);
             const updatedInvoice = await sendInvoiceWithStatus(
                 numberedInvoice,
                 await getIssuer(session),
@@ -2625,7 +2697,10 @@ async function handleApi(request, response, url) {
         return jsonResponse(response, 200, { issuer, invoices: savedInvoices });
     }
     if (method === 'GET' && path === '/api/invoices') {
-        return jsonResponse(response, 200, { invoices: await listInvoices(session) });
+        const [invoices, contracts] = await Promise.all([listInvoices(session), listContracts(session)]);
+        return jsonResponse(response, 200, {
+            invoices: await normalizeContractInvoiceNumbers(session, invoices, contracts)
+        });
     }
     if (method === 'POST' && path === '/api/invoices') {
         const invoice = validateInvoice(await readJson(request));

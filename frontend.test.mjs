@@ -107,6 +107,14 @@ test('system entry opens the login and returns to the clear public landing page'
     assert.match(html, /<a href="\/"[^>]*>[\s\S]*?Volver a FacturaPro/);
 });
 
+test('contract invoices expose bill-to guide and selectable payment instructions', () => {
+    assert.match(html, /Facturar A \(Guía\)/);
+    assert.match(html, /id="contract-payment-method"/);
+    assert.match(html, /Configura tus datos transaccionales/);
+    assert.match(inlineScript, /paymentMethod: document\.getElementById\('contract-payment-method'\)\.value/);
+    assert.match(inlineScript, /document\.getElementById\('contract-payment-method'\)\.value = contract\.paymentMethod \|\| ''/);
+});
+
 test('login is prefilled with the owner email but accepts invited collaborator emails', () => {
     assert.match(
         html,

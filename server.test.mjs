@@ -603,6 +603,11 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     });
     await api('/api/contracts', {
         method: 'PUT',
+        body: { ...newContract, paymentMethod: 'Bitcoin' },
+        expected: 400
+    });
+    await api('/api/contracts', {
+        method: 'PUT',
         body: { ...newContract, invoiceTitle: 123 },
         expected: 400
     });
@@ -699,19 +704,25 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
             defaultChargeAmount: 75,
             generateInvoices: true,
             sendInvoiceEmail: true,
-            billItbms: false
+            billItbms: false,
+            paymentMethod: 'Yappy Comercial'
         },
         expected: 201
     })).contract;
     assert.equal(automatedContract.generateInvoices, true);
     assert.equal(automatedContract.sendInvoiceEmail, true);
     assert.equal(automatedContract.billItbms, false);
+    assert.equal(automatedContract.paymentMethod, 'Yappy Comercial');
     const automatedContractPath = `/api/contracts/${automatedContract.id}`;
     await api(`${automatedContractPath}/collection/start`, { method: 'POST' });
     const storedAutomatedContract = tables.facturapro_settings.find(row =>
         row.key === `contract:${automatedContract.id}`
     );
     storedAutomatedContract.value.collectionStartedAt = addDays(today, -6);
+    await api('/api/settings/issuer', {
+        method: 'PUT',
+        body: { paymentDetails: { 'Yappy Comercial': 'Cuenta Yappy de prueba' } }
+    });
 
     const originalFetch = globalThis.fetch;
     const resendRequests = [];
@@ -748,6 +759,8 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         assert.match(resendRequests[0].html, /Soporte ejecutivo/);
         assert.match(resendRequests[0].html, /Resumen de cargos/);
         assert.match(resendRequests[0].html, /TOTAL A PAGAR/);
+        assert.match(resendRequests[0].html, /Método de pago: Yappy Comercial/);
+        assert.match(resendRequests[0].html, /Instrucciones: Cuenta Yappy de prueba/);
         assert.match(resendRequests[0].text, /Fecha de vencimiento:/);
         const attachment = Buffer.from(resendRequests[0].attachments[0].content, 'base64');
         assert.equal(attachment.subarray(0, 5).toString(), '%PDF-');
@@ -755,8 +768,9 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
             .find(item => item.automaticContract?.contractId === automatedContract.id);
         assert.ok(generatedInvoice);
         assert.equal(generatedInvoice.status, 'Pendiente');
-        assert.equal(generatedInvoice.number, 'C-FAC-0000-SC');
+        assert.equal(generatedInvoice.number, 'C-FAC-0001-SC');
         assert.equal(generatedInvoice.title, 'Soporte ejecutivo');
+        assert.equal(generatedInvoice.paymentMethod, 'Yappy Comercial');
         assert.equal(generatedInvoice.items[0].itbms, false);
         assert.equal(generatedInvoice.totals.grandTotal, 75);
         assert.equal(generatedInvoice.automaticContract.email.status, 'failed');
@@ -765,10 +779,25 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         const storedGeneratedInvoice = tables.facturapro_invoices.find(row =>
             row.id === generatedInvoice.id
         );
-        storedGeneratedInvoice.number = 'FAC-REC-20261207-LEGACY';
+        storedGeneratedInvoice.number = 'C-FAC-0000-SC';
         storedGeneratedInvoice.payload = {
             ...storedGeneratedInvoice.payload,
             number: storedGeneratedInvoice.number
+        };
+        tables.facturapro_settings.find(row =>
+            row.key === 'contract-invoice-sequence'
+        ).value = 1;
+        const migratedInvoice = (await api('/api/bootstrap')).invoices
+            .find(item => item.id === generatedInvoice.id);
+        assert.equal(migratedInvoice.number, 'C-FAC-0001-SC');
+        assert.equal(migratedInvoice.paymentMethod, 'Yappy Comercial');
+        const migratedStorageRow = tables.facturapro_invoices.find(row =>
+            row.id === generatedInvoice.id
+        );
+        migratedStorageRow.number = 'FAC-REC-20261207-LEGACY';
+        migratedStorageRow.payload = {
+            ...migratedStorageRow.payload,
+            number: migratedStorageRow.number
         };
         const retryFailure = await api(`/api/invoices/${generatedInvoice.id}/email/retry`, {
             method: 'POST',
@@ -777,13 +806,13 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         });
         assert.match(retryFailure.error, /domain is not verified/);
         assert.equal(retryFailure.invoice.automaticContract.email.status, 'failed');
-        assert.equal(retryFailure.invoice.number, 'C-FAC-0001-SC');
+        assert.equal(retryFailure.invoice.number, 'C-FAC-0002-SC');
         const retryResult = await api(`/api/invoices/${generatedInvoice.id}/email/retry`, {
             method: 'POST',
             body: {}
         });
         assert.equal(retryResult.invoice.automaticContract.email.status, 'sent');
-        assert.equal(retryResult.invoice.number, 'C-FAC-0001-SC');
+        assert.equal(retryResult.invoice.number, 'C-FAC-0002-SC');
         const secondAutomation = await api('/api/cron/contracts', {
             headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }
         });
@@ -821,7 +850,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         const invoiceWithoutCurrentEmail = (await api('/api/invoices')).invoices
             .find(item => item.automaticContract?.contractId === staleEmailContract.id);
         assert.ok(invoiceWithoutCurrentEmail);
-        assert.equal(invoiceWithoutCurrentEmail.number, 'C-FAC-0002-SC');
+        assert.equal(invoiceWithoutCurrentEmail.number, 'C-FAC-0003-SC');
         assert.equal(invoiceWithoutCurrentEmail.client.email, '');
         await api(`/api/invoices/${invoiceWithoutCurrentEmail.id}`, { method: 'DELETE' });
         await api(staleEmailContractPath, { method: 'DELETE' });
@@ -847,7 +876,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         assert.equal(manualInvoiceResult.emailed, true);
         assert.equal(manualInvoiceResult.invoice.automaticContract.contractId, manualContract.id);
         assert.equal(manualInvoiceResult.invoice.dueDate, addDays(today, 5));
-        assert.equal(manualInvoiceResult.invoice.number, 'C-FAC-0003-SC');
+        assert.equal(manualInvoiceResult.invoice.number, 'C-FAC-0004-SC');
         assert.equal(resendRequests.length, 4);
         const repeatedManualInvoice = await api(`${manualContractPath}/invoices`, {
             method: 'POST',
