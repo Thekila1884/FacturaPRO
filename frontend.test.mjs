@@ -74,7 +74,7 @@ test('tab navigation returns to login when the session is not authorized', async
     const elements = Object.fromEntries(
         names.flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );
-    for (const id of ['welcome-view', 'auth-view', 'app-header', 'main-workspace', 'header-print-button']) {
+    for (const id of ['auth-view', 'app-header', 'main-workspace', 'header-print-button']) {
         elements[id] = makeElement();
     }
     const context = createAppContext(elements);
@@ -90,6 +90,13 @@ test('tab navigation returns to login when the session is not authorized', async
     assert.match(context.toast.message, /Se cerró la sesión/);
     assert.equal(elements['plans-view'].classList.hidden, false);
     assert.equal(vm.runInContext('savedInvoices.length', context), 0);
+});
+
+test('system entry opens the login and returns to the clear public landing page', () => {
+    assert.doesNotMatch(html, /id="welcome-view"/);
+    assert.doesNotMatch(inlineScript, /showWelcomeView|showLoginView|loginScreenRequested/);
+    assert.match(inlineScript, /if \(status\.authenticated\) \{\s*await enterApplication\(\);\s*\} else \{\s*showAuthView\(\);\s*\}/);
+    assert.match(html, /<a href="\/"[^>]*>[\s\S]*?Volver a FacturaPro/);
 });
 
 test('login is prefilled with the owner email but accepts invited collaborator emails', () => {
