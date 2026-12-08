@@ -25,6 +25,11 @@ create table if not exists public.facturapro_invoices (
     updated_at timestamptz not null default now()
 );
 
+create table if not exists public.facturapro_invoice_sequences (
+    empresa_id text primary key references public.facturapro_companies(id) on delete cascade,
+    last_value bigint not null default 0 check (last_value >= 0)
+);
+
 create table if not exists public.facturapro_sessions (
     token_hash text primary key check (token_hash ~ '^[0-9a-f]{64}$'),
     expires_at timestamptz not null,
@@ -96,6 +101,8 @@ alter table public.facturapro_invoices
     add constraint facturapro_invoices_empresa_id_fkey
     foreign key (empresa_id) references public.facturapro_companies(id) on delete cascade;
 
+alter table public.facturapro_invoice_sequences enable row level security;
+
 drop index if exists public.facturapro_invoices_updated_at_idx;
 create index if not exists facturapro_invoices_updated_at_idx
     on public.facturapro_invoices (empresa_id, updated_at desc);
@@ -107,6 +114,7 @@ alter table public.facturapro_companies enable row level security;
 alter table public.facturapro_memberships enable row level security;
 alter table public.facturapro_settings enable row level security;
 alter table public.facturapro_invoices enable row level security;
+alter table public.facturapro_invoice_sequences enable row level security;
 alter table public.facturapro_sessions enable row level security;
 alter table public.facturapro_login_attempts enable row level security;
 
@@ -123,6 +131,38 @@ as $$
         where user_id = auth.uid()
           and empresa_id = p_empresa_id
     );
+$$;
+
+create or replace function public.facturapro_next_contract_invoice_number(p_empresa_id text)
+returns bigint
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+    next_number bigint;
+begin
+    if coalesce(auth.role(), '') <> 'service_role'
+        and not public.facturapro_has_company_access(p_empresa_id) then
+        raise exception 'Company access denied' using errcode = '42501';
+    end if;
+
+    insert into public.facturapro_invoice_sequences (empresa_id, last_value)
+    select p_empresa_id, greatest(
+        coalesce(max((substring(number from '^C-FAC-([0-9]+)-'))::bigint), 0) + 1,
+        1
+    )
+    from public.facturapro_invoices
+    where empresa_id = p_empresa_id
+    on conflict (empresa_id) do update
+        set last_value = greatest(
+            public.facturapro_invoice_sequences.last_value,
+            excluded.last_value
+        ) + 1
+    returning last_value into next_number;
+
+    return next_number;
+end;
 $$;
 
 create or replace function public.facturapro_has_company_role(p_empresa_id text, p_roles text[])
@@ -169,6 +209,7 @@ create policy facturapro_invoices_company_access
 revoke all on public.facturapro_admin, public.facturapro_settings, public.facturapro_invoices,
     public.facturapro_sessions, public.facturapro_login_attempts
     from public, anon, authenticated;
+revoke all on public.facturapro_invoice_sequences from public, anon, authenticated;
 revoke all on public.facturapro_companies, public.facturapro_memberships
     from public, anon, authenticated;
 grant select on public.facturapro_companies, public.facturapro_memberships to authenticated;
@@ -176,12 +217,14 @@ grant select, insert, update, delete on public.facturapro_settings, public.factu
     to authenticated;
 grant all on public.facturapro_admin, public.facturapro_settings, public.facturapro_invoices,
     public.facturapro_sessions, public.facturapro_login_attempts,
-    public.facturapro_companies, public.facturapro_memberships
+    public.facturapro_companies, public.facturapro_memberships, public.facturapro_invoice_sequences
     to service_role;
 revoke all on function public.facturapro_has_company_access(text) from public, anon;
 revoke all on function public.facturapro_has_company_role(text, text[]) from public, anon;
+revoke all on function public.facturapro_next_contract_invoice_number(text) from public, anon;
 grant execute on function public.facturapro_has_company_access(text) to authenticated;
 grant execute on function public.facturapro_has_company_role(text, text[]) to authenticated;
+grant execute on function public.facturapro_next_contract_invoice_number(text) to authenticated, service_role;
 
 create or replace function public.facturapro_login_is_blocked(p_attempt_key text)
 returns boolean

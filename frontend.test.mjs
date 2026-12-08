@@ -164,6 +164,37 @@ test('legacy migration accepts the old username and password without imposing ne
     assert.equal(elements['auth-username'].value, 'admin-anterior');
 });
 
+test('reports filter by customer and contract and calculate paid, pending, and overdue totals', () => {
+    const elements = Object.fromEntries([
+        ['report-date-from', { value: '' }],
+        ['report-date-to', { value: '' }],
+        ['report-status', { value: 'ALL' }],
+        ['report-client', { value: 'Cliente A' }],
+        ['report-contract', { value: 'contract-a' }],
+        ['report-filter-error', {
+            textContent: '',
+            classList: { toggle() {} }
+        }]
+    ]);
+    const context = createAppContext(elements);
+    vm.runInContext(`savedInvoices = [
+        { id: 'paid', date: '2025-05-01', status: 'Pagada', client: { name: 'Cliente A' }, automaticContract: { contractId: 'contract-a' }, dueDate: '2025-05-10', totals: { grandTotal: 100, itbms: 7 } },
+        { id: 'overdue', date: '2025-05-02', status: 'Pendiente', client: { name: 'Cliente A' }, automaticContract: { contractId: 'contract-a' }, dueDate: '2000-01-01', totals: { grandTotal: 50, itbms: 0 } },
+        { id: 'other-contract', date: '2025-05-03', status: 'Pendiente', client: { name: 'Cliente A' }, automaticContract: { contractId: 'contract-b' }, dueDate: '2000-01-01', totals: { grandTotal: 500, itbms: 0 } },
+        { id: 'other-client', date: '2025-05-04', status: 'Pendiente', client: { name: 'Cliente B' }, automaticContract: { contractId: 'contract-a' }, dueDate: '2000-01-01', totals: { grandTotal: 500, itbms: 0 } },
+        { id: 'void', date: '2025-05-05', status: 'Anulada', client: { name: 'Cliente A' }, automaticContract: { contractId: 'contract-a' }, dueDate: '2000-01-01', totals: { grandTotal: 1000, itbms: 70 } }
+    ]`, context);
+
+    assert.deepEqual(
+        JSON.parse(vm.runInContext('JSON.stringify(getReportInvoices().map(invoice => invoice.id))', context)),
+        ['void', 'overdue', 'paid']
+    );
+    assert.deepEqual(
+        JSON.parse(vm.runInContext('JSON.stringify(getReportMetrics(getReportInvoices()))', context)),
+        { total: 150, itbms: 7, paid: 100, pending: 50, overdue: 50 }
+    );
+});
+
 function createAppContext(elements = {}, documentOverrides = {}) {
     const context = vm.createContext({
         document: {
@@ -194,14 +225,27 @@ test('invoice CSV exports keep all invoice and line fields and resist formulas',
         discountType: 'none',
         discountValue: 0,
         notes: 'Nota',
+        voidReason: 'Factura duplicada',
+        paidAt: '',
+        auditTrail: [{
+            at: '2026-03-01T12:00:00.000Z',
+            action: 'voided',
+            actor: 'admin@example.test',
+            previousStatus: 'Pendiente',
+            status: 'Anulada',
+            reason: 'Factura duplicada',
+            changedFields: ['status', 'voidReason']
+        }],
         totals: { exempt: 0, taxable: 20, subtotal: 20, discount: 0, itbms: 1.4, grandTotal: 21.4 },
         updatedAt: '2026-03-01T12:00:00.000Z'
     }]))`, context));
 
     assert.equal(result.length, 1);
-    assert.equal(result[0].length, 28);
+    assert.equal(result[0].length, 31);
     assert.equal(result[0][17], 'Servicio');
     assert.equal(result[0][26], 21.4);
+    assert.equal(result[0][28], 'Factura duplicada');
+    assert.match(result[0][30], /Factura duplicada/);
     assert.equal(vm.runInContext(`csvCell('=2+2')`, context), `"\'=2+2"`);
 
     const moduleCsv = JSON.parse(vm.runInContext(`JSON.stringify(buildInvoiceModuleCsv([{

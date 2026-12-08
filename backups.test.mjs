@@ -1,27 +1,35 @@
 import assert from 'node:assert/strict';
-import { createDecipheriv } from 'node:crypto';
-import { gunzipSync } from 'node:zlib';
 import test from 'node:test';
-import { createDailyBackup, encryptBackupDocument } from './backups.mjs';
-
-function decryptBackup(buffer, key) {
-    assert.equal(buffer.subarray(0, 5).toString(), 'FPRB1');
-    const nonce = buffer.subarray(5, 17);
-    const tag = buffer.subarray(17, 33);
-    const decipher = createDecipheriv('aes-256-gcm', key, nonce);
-    decipher.setAuthTag(tag);
-    const compressed = Buffer.concat([decipher.update(buffer.subarray(33)), decipher.final()]);
-    return JSON.parse(gunzipSync(compressed).toString());
-}
+import { createDailyBackup, decryptBackupDocument, encryptBackupDocument } from './backups.mjs';
 
 test('backup encryption compresses content and rejects modified ciphertext', () => {
     const key = Buffer.alloc(32, 7);
-    const backup = encryptBackupDocument({ invoices: [{ number: 'FAC-1' }] }, key, Buffer.alloc(12, 3));
+    const document = {
+        format: 'facturapro-backup-v1',
+        tables: {
+            facturapro_companies: [],
+            facturapro_memberships: [],
+            facturapro_settings: [],
+            facturapro_invoices: [],
+            facturapro_invoice_sequences: []
+        }
+    };
+    const backup = encryptBackupDocument(document, key, Buffer.alloc(12, 3));
 
-    assert.deepEqual(decryptBackup(backup, key), { invoices: [{ number: 'FAC-1' }] });
+    assert.deepEqual(decryptBackupDocument(backup, key), document);
     const tampered = Buffer.from(backup);
     tampered[tampered.length - 1] ^= 1;
-    assert.throws(() => decryptBackup(tampered, key));
+    assert.throws(() => decryptBackupDocument(tampered, key));
+});
+
+test('backup verification rejects decrypted documents that cannot be restored', () => {
+    const key = Buffer.alloc(32, 7);
+    const backup = encryptBackupDocument({
+        format: 'facturapro-backup-v1',
+        tables: { facturapro_companies: [] }
+    }, key, Buffer.alloc(12, 3));
+
+    assert.throws(() => decryptBackupDocument(backup, key), /tablas requeridas/);
 });
 
 test('daily backup exports tenant data, uploads encrypted payload, and deletes expired R2 objects', async () => {
@@ -74,13 +82,15 @@ test('daily backup exports tenant data, uploads encrypted payload, and deletes e
         'facturapro_companies',
         'facturapro_memberships',
         'facturapro_settings',
-        'facturapro_invoices'
+        'facturapro_invoices',
+        'facturapro_invoice_sequences'
     ]);
     assert.deepEqual(exportedOrders, [
         'id.asc',
         'empresa_id.asc,user_id.asc',
         'empresa_id.asc,key.asc',
-        'empresa_id.asc,id.asc'
+        'empresa_id.asc,id.asc',
+        'empresa_id.asc'
     ]);
     assert.deepEqual(result, {
         key: 'facturapro/backups/2026-11-23.fprb',
@@ -89,13 +99,14 @@ test('daily backup exports tenant data, uploads encrypted payload, and deletes e
             facturapro_companies: 1,
             facturapro_memberships: 1,
             facturapro_settings: 1,
-            facturapro_invoices: 1
+            facturapro_invoices: 1,
+            facturapro_invoice_sequences: 1
         }
     });
     assert.equal(uploaded[0].Bucket, 'facturapro-test');
     assert.equal(uploaded[0].ContentType, 'application/octet-stream');
     assert.equal(uploaded[0].Metadata.encryption, 'aes-256-gcm');
-    const document = decryptBackup(uploaded[0].Body, keyBytes);
+    const document = decryptBackupDocument(uploaded[0].Body, keyBytes);
     assert.equal(document.format, 'facturapro-backup-v1');
     assert.deepEqual(document.tables.facturapro_invoices, [{ empresa_id: 'company-1' }]);
     assert.deepEqual(deleted, ['facturapro/backups/expired.fprb']);

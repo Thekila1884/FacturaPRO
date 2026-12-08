@@ -21,9 +21,11 @@ const tables = {
     facturapro_memberships: [],
     facturapro_settings: [],
     facturapro_invoices: [],
+    facturapro_invoice_sequences: [],
     facturapro_sessions: []
 };
 const loginAttempts = new Map();
+const invoiceSequences = new Map();
 const authUsers = new Map();
 const accessTokenUserIds = new Map();
 const scrypt = promisify(scryptCallback);
@@ -167,6 +169,19 @@ function startSupabaseMock() {
                     loginAttempts.delete(body.p_attempt_key);
                     return sendJson(response, 200, null);
                 }
+                if (procedure === 'facturapro_next_contract_invoice_number') {
+                    const companyId = body.p_empresa_id;
+                    const lastStored = invoiceSequences.get(companyId) || 0;
+                    const highestExisting = tables.facturapro_invoices
+                        .filter(row => row.empresa_id === companyId)
+                        .reduce((highest, row) => {
+                            const match = String(row.number || '').match(/^C-FAC-(\d+)-/i);
+                            return match ? Math.max(highest, Number(match[1])) : highest;
+                        }, 0);
+                    const next = Math.max(lastStored + 1, highestExisting + 1, 1);
+                    invoiceSequences.set(companyId, next);
+                    return sendJson(response, 200, next);
+                }
                 return sendJson(response, 404, { message: 'Unknown RPC' });
             }
             const table = url.pathname.split('/').pop();
@@ -200,6 +215,7 @@ function startSupabaseMock() {
             if (request.method === 'POST') {
                 const body = await readBody(request);
                 const inputRows = Array.isArray(body) ? body : [body];
+                const insertedRows = [];
                 for (const input of inputRows) {
                     if (!isServiceRole && ['facturapro_settings', 'facturapro_invoices'].includes(table) &&
                         !tables.facturapro_memberships.some(row =>
@@ -221,10 +237,14 @@ function startSupabaseMock() {
                         else return sendJson(response, 409, { message: 'duplicate key' });
                     } else {
                         rows.push(input);
+                        insertedRows.push(input);
                     }
                 }
                 response.writeHead(201, { 'Content-Type': 'application/json' });
-                return response.end(request.headers.prefer?.includes('return=minimal') ? '' : JSON.stringify(inputRows));
+                const returnedRows = request.headers.prefer?.includes('ignore-duplicates')
+                    ? insertedRows
+                    : inputRows;
+                return response.end(request.headers.prefer?.includes('return=minimal') ? '' : JSON.stringify(returnedRows));
             }
 
             if (request.method === 'PATCH') {
@@ -726,9 +746,13 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
 
     const originalFetch = globalThis.fetch;
     const resendRequests = [];
+    const resendIdempotencyKeys = [];
+    const resendRequestBodies = [];
     globalThis.fetch = async (input, options) => {
         if (String(input) === 'https://api.resend.com/emails') {
             resendRequests.push(JSON.parse(options.body));
+            resendIdempotencyKeys.push(options.headers['Idempotency-Key']);
+            resendRequestBodies.push(options.body);
             if (resendRequests.length <= 2) {
                 return new Response(JSON.stringify({
                     name: 'validation_error',
@@ -784,9 +808,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
             ...storedGeneratedInvoice.payload,
             number: storedGeneratedInvoice.number
         };
-        tables.facturapro_settings.find(row =>
-            row.key === 'contract-invoice-sequence'
-        ).value = 1;
+        invoiceSequences.set(tables.facturapro_companies[0].id, 0);
         const migratedInvoice = (await api('/api/bootstrap')).invoices
             .find(item => item.id === generatedInvoice.id);
         assert.equal(migratedInvoice.number, 'C-FAC-0001-SC');
@@ -813,12 +835,87 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         });
         assert.equal(retryResult.invoice.automaticContract.email.status, 'sent');
         assert.equal(retryResult.invoice.number, 'C-FAC-0002-SC');
+        assert.notEqual(resendIdempotencyKeys[0], resendIdempotencyKeys[1]);
+        assert.equal(resendIdempotencyKeys[1], resendIdempotencyKeys[2]);
+        assert.equal(resendRequestBodies[1], resendRequestBodies[2]);
         const secondAutomation = await api('/api/cron/contracts', {
             headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }
         });
         assert.equal(secondAutomation.created, 0);
         assert.equal(secondAutomation.emailed, 0);
         assert.equal(resendRequests.length, 3);
+
+        const makeReminderInvoice = (id, dueDate, status = 'Pendiente') => ({
+            id,
+            number: `FAC-${id}`,
+            status,
+            date: addDays(dueDate, -1),
+            dueDate,
+            paymentTerms: 'Contado',
+            client: { name: secondClient.name, email: secondClient.email },
+            items: [{ id: `line-${id}`, qty: 1, price: 10, description: 'Servicio', itbms: false }],
+            discountType: 'none',
+            discountValue: 0,
+            notes: '',
+            ...(status === 'Anulada' ? { voidReason: 'Factura duplicada' } : {})
+        });
+        const reminderInvoices = [
+            makeReminderInvoice('reminder-due', today),
+            makeReminderInvoice('reminder-three-days', addDays(today, -3)),
+            makeReminderInvoice('reminder-seven-days', addDays(today, -7))
+        ];
+        for (const reminderInvoice of reminderInvoices) {
+            const result = await api('/api/invoices', {
+                method: 'POST',
+                body: reminderInvoice,
+                expected: 201
+            });
+            assert.equal(result.invoice.auditTrail[0].action, 'created');
+        }
+        await api('/api/invoices', {
+            method: 'POST',
+            body: makeReminderInvoice('reminder-paid', addDays(today, -3), 'Pagada'),
+            expected: 201
+        });
+        await api('/api/invoices', {
+            method: 'POST',
+            body: makeReminderInvoice('reminder-void', addDays(today, -7), 'Anulada'),
+            expected: 201
+        });
+        const reminderAutomation = await api('/api/cron/contracts', {
+            headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }
+        });
+        assert.ok(reminderAutomation.reminders.sent >= 3);
+        assert.equal(reminderAutomation.failed.length, 0);
+        const reminderEmails = resendRequests.filter(email =>
+            email.subject.includes('Recordatorio:') &&
+            reminderInvoices.some(invoice => email.subject.includes(invoice.number))
+        );
+        assert.equal(reminderEmails.length, 3);
+        assert.match(reminderEmails.find(email => email.subject.includes('FAC-reminder-due')).subject, /vencimiento hoy/);
+        assert.match(reminderEmails.find(email => email.subject.includes('FAC-reminder-three-days')).subject, /3 días/);
+        assert.match(reminderEmails.find(email => email.subject.includes('FAC-reminder-seven-days')).subject, /7 días/);
+        assert.ok(reminderEmails.every(email => email.attachments[0].filename.endsWith('.pdf')));
+        const duplicateReminderAutomation = await api('/api/cron/contracts', {
+            headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }
+        });
+        assert.equal(duplicateReminderAutomation.reminders.sent, 0);
+        assert.ok(duplicateReminderAutomation.reminders.skipped >= 3);
+        const reminderHistory = (await api('/api/invoices')).invoices;
+        for (const reminderInvoice of reminderInvoices) {
+            const savedInvoice = reminderHistory.find(invoice => invoice.id === reminderInvoice.id);
+            assert.equal(savedInvoice.reminders.length, 1);
+            assert.equal(savedInvoice.reminders[0].status, 'sent');
+        }
+        assert.equal(reminderHistory.find(invoice => invoice.id === 'reminder-paid').reminders.length, 0);
+        assert.equal(reminderHistory.find(invoice => invoice.id === 'reminder-void').reminders.length, 0);
+        for (const reminderInvoice of [
+            ...reminderInvoices,
+            makeReminderInvoice('reminder-paid', addDays(today, -3), 'Pagada'),
+            makeReminderInvoice('reminder-void', addDays(today, -7), 'Anulada')
+        ]) {
+            await api(`/api/invoices/${reminderInvoice.id}`, { method: 'DELETE' });
+        }
 
         const staleEmailContract = (await api('/api/contracts', {
             method: 'PUT',
@@ -846,7 +943,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         });
         assert.equal(missingEmailAutomation.failed.length, 1);
         assert.equal(missingEmailAutomation.created, 1);
-        assert.equal(resendRequests.length, 3);
+        assert.equal(resendRequests.length, 6);
         const invoiceWithoutCurrentEmail = (await api('/api/invoices')).invoices
             .find(item => item.automaticContract?.contractId === staleEmailContract.id);
         assert.ok(invoiceWithoutCurrentEmail);
@@ -877,7 +974,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         assert.equal(manualInvoiceResult.invoice.automaticContract.contractId, manualContract.id);
         assert.equal(manualInvoiceResult.invoice.dueDate, addDays(today, 5));
         assert.equal(manualInvoiceResult.invoice.number, 'C-FAC-0004-SC');
-        assert.equal(resendRequests.length, 4);
+        assert.equal(resendRequests.length, 7);
         const repeatedManualInvoice = await api(`${manualContractPath}/invoices`, {
             method: 'POST',
             body: {}
@@ -885,7 +982,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         assert.equal(repeatedManualInvoice.created, false);
         assert.equal(repeatedManualInvoice.alreadySent, true);
         assert.equal(repeatedManualInvoice.invoice.id, manualInvoiceResult.invoice.id);
-        assert.equal(resendRequests.length, 4);
+        assert.equal(resendRequests.length, 7);
         assert.equal((await api('/api/invoices')).invoices
             .filter(invoice => invoice.automaticContract?.contractId === manualContract.id).length, 1);
         await api(`/api/invoices/${manualInvoiceResult.invoice.id}`, { method: 'DELETE' });
@@ -951,10 +1048,32 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         body: { ...invoice, id: 'invalid-date-invoice', dueDate: '2026-02-31' },
         expected: 400
     });
-    assert.equal((await api('/api/invoices/test-invoice/status', {
+    const paidInvoice = (await api('/api/invoices/test-invoice/status', {
         method: 'PATCH',
         body: { status: 'Pagada' }
-    })).invoice.status, 'Pagada');
+    })).invoice;
+    assert.equal(paidInvoice.status, 'Pagada');
+    assert.equal(paidInvoice.paidAt, getPanamaDate());
+    assert.equal(paidInvoice.auditTrail.at(-1).action, 'payment_registered');
+    assert.equal(paidInvoice.auditTrail.at(-1).previousStatus, 'Pendiente');
+    const voidInvoice = await api('/api/invoices', {
+        method: 'POST',
+        body: { ...invoice, id: 'audit-void-invoice', number: 'FAC-VOID' },
+        expected: 201
+    });
+    assert.equal(voidInvoice.invoice.auditTrail[0].action, 'created');
+    await api('/api/invoices/audit-void-invoice/status', {
+        method: 'PATCH',
+        body: { status: 'Anulada' },
+        expected: 400
+    });
+    const auditedVoidInvoice = (await api('/api/invoices/audit-void-invoice/status', {
+        method: 'PATCH',
+        body: { status: 'Anulada', reason: 'Registro duplicado' }
+    })).invoice;
+    assert.equal(auditedVoidInvoice.voidReason, 'Registro duplicado');
+    assert.equal(auditedVoidInvoice.auditTrail.at(-1).action, 'voided');
+    assert.equal(auditedVoidInvoice.auditTrail.at(-1).reason, 'Registro duplicado');
 
     await api('/api/auth/logout', { method: 'POST', body: {} });
     assert.deepEqual(await api('/api/auth/status'), {
@@ -972,9 +1091,11 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         method: 'POST',
         body: { email: 'admin@example.test', password: 'Correct-Horse-Battery-1' }
     });
-    assert.equal((await api('/api/invoices')).invoices[0].status, 'Pagada');
+    assert.equal((await api('/api/invoices')).invoices
+        .find(item => item.id === 'test-invoice').status, 'Pagada');
 
     await api('/api/invoices/test-invoice', { method: 'DELETE' });
+    await api('/api/invoices/audit-void-invoice', { method: 'DELETE' });
     const migrated = await api('/api/migrate', {
         method: 'POST',
         body: {

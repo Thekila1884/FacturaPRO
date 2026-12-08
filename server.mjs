@@ -331,6 +331,7 @@ function validateInvoice(input) {
     };
     const date = dateField(input.date, 'emisión');
     const dueDate = dateField(input.dueDate, 'vencimiento');
+    const paidAt = dateField(input.paidAt, 'pago');
     if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 200) fail('La factura debe tener entre 1 y 200 líneas.');
     const items = input.items.map(item => {
         if (!item || typeof item !== 'object' || typeof item.description !== 'string' ||
@@ -386,6 +387,10 @@ function validateInvoice(input) {
         (paymentMethod && !Object.hasOwn(defaultPaymentDetails, paymentMethod))) {
         fail('El método de pago de la factura no es válido.');
     }
+    if (input.voidReason !== undefined &&
+        (typeof input.voidReason !== 'string' || input.voidReason.length > 500)) {
+        fail('El motivo de anulación debe tener hasta 500 caracteres.');
+    }
     return {
         id: typeof input.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(input.id)
             ? input.id
@@ -397,6 +402,8 @@ function validateInvoice(input) {
         dueDate,
         paymentTerms: typeof input.paymentTerms === 'string' ? input.paymentTerms.slice(0, 200) : 'Contado',
         paymentMethod,
+        voidReason: typeof input.voidReason === 'string' ? input.voidReason.trim() : '',
+        paidAt,
         client,
         items,
         discountType,
@@ -417,6 +424,51 @@ function validateInvoice(input) {
 function getInvoicePaymentMethod(invoice) {
     const method = invoice.paymentMethod || invoice.paymentTerms;
     return Object.hasOwn(defaultPaymentDetails, method) ? method : '';
+}
+
+function addInvoiceAuditEntry(invoice, { action, actor, previousStatus = '', reason = '', changedFields = [] }) {
+    const auditTrail = Array.isArray(invoice.auditTrail) ? invoice.auditTrail.slice(-99) : [];
+    auditTrail.push({
+        at: new Date().toISOString(),
+        actor: actor || 'system',
+        action,
+        previousStatus,
+        status: invoice.status,
+        reason,
+        changedFields
+    });
+    return { ...invoice, auditTrail };
+}
+
+function getChangedInvoiceFields(previous, next) {
+    const fields = [
+        'number', 'status', 'date', 'dueDate', 'paymentTerms', 'paymentMethod',
+        'voidReason', 'client', 'items', 'discountType', 'discountValue', 'notes'
+    ];
+    return fields.filter(field => JSON.stringify(previous[field] ?? null) !==
+        JSON.stringify(next[field] ?? null));
+}
+
+function auditInvoiceChange(previous, next, session, reason = '') {
+    const changedFields = getChangedInvoiceFields(previous, next);
+    if (!changedFields.length) return { ...next, auditTrail: previous.auditTrail || [] };
+    const action = next.status === 'Anulada' && previous.status !== 'Anulada'
+        ? 'voided'
+        : next.status === 'Pagada' && previous.status !== 'Pagada'
+            ? 'payment_registered'
+            : next.status !== previous.status
+                ? 'status_changed'
+                : 'updated';
+    return addInvoiceAuditEntry(
+        { ...next, auditTrail: previous.auditTrail || [] },
+        {
+            action,
+            actor: session.email,
+            previousStatus: previous.status,
+            reason,
+            changedFields
+        }
+    );
 }
 
 function validateClients(input) {
@@ -1068,7 +1120,8 @@ function createInvoicePdf(invoice, issuer) {
             info: {
                 Title: `${invoiceTitle} ${invoice.number}`,
                 Author: issuer.name,
-                Subject: invoiceTitle
+                Subject: invoiceTitle,
+                CreationDate: new Date(`${invoice.date}T00:00:00.000Z`)
             }
         });
         const chunks = [];
@@ -1445,7 +1498,7 @@ function escapeEmailHtml(value) {
     })[character]);
 }
 
-function createInvoiceEmailContent(invoice, issuer) {
+function createInvoiceEmailContent(invoice, issuer, { reminderLabel = '' } = {}) {
     const paymentMethod = getInvoicePaymentMethod(invoice);
     const paymentInstruction = paymentMethod
         ? issuer.paymentDetails?.[paymentMethod] ||
@@ -1499,7 +1552,9 @@ function createInvoiceEmailContent(invoice, issuer) {
                     <td style="padding:28px 32px 12px;">
                         <p style="margin:0 0 10px;color:#0f172a;font-size:16px;font-weight:700;">Hola ${escapeEmailHtml(invoice.client.name)},</p>
                         <p style="margin:0;color:#475569;font-size:14px;line-height:1.7;">
-                            Te compartimos el resumen de tu factura. Encontrarás el documento completo en PDF adjunto a este correo.
+                            ${reminderLabel
+                                ? `${escapeEmailHtml(reminderLabel)}. El saldo continúa pendiente.`
+                                : 'Te compartimos el resumen de tu factura. Encontrarás el documento completo en PDF adjunto a este correo.'}
                         </p>
                     </td>
                 </tr>
@@ -1569,7 +1624,7 @@ function createInvoiceEmailContent(invoice, issuer) {
 </html>`,
         text: `Hola ${invoice.client.name},
 
-Te compartimos tu factura ${invoice.number}, emitida por ${issuer.name}.
+${reminderLabel ? `${reminderLabel}. El saldo continúa pendiente.` : `Te compartimos tu factura ${invoice.number}, emitida por ${issuer.name}.`}
 
 Fecha de emisión: ${formatInvoicePdfDate(invoice.date)}
 Fecha de vencimiento: ${formatInvoicePdfDate(invoice.dueDate)}
@@ -1591,7 +1646,7 @@ ${issuer.name}`
     };
 }
 
-async function sendInvoiceEmail(invoice, issuer) {
+async function sendInvoiceEmail(invoice, issuer, options = {}) {
     if (!resendConfigured) {
         const error = new Error('Configura Resend en el servidor antes de enviar correos.');
         error.status = 503;
@@ -1603,26 +1658,32 @@ async function sendInvoiceEmail(invoice, issuer) {
     }
     const pdf = await createInvoicePdf(invoice, issuer);
     const safeNumber = invoice.number.replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 80);
-    const emailContent = createInvoiceEmailContent(invoice, issuer);
+    const emailContent = createInvoiceEmailContent(invoice, issuer, options);
+    const subjectPrefix = options.reminderLabel ? `${options.reminderLabel} · ` : '';
+    const requestBody = JSON.stringify({
+        from: resendFromEmail,
+        to: [recipient],
+        subject: `${subjectPrefix}${invoice.title || 'Factura'} ${invoice.number} · ${issuer.name}`,
+        html: emailContent.html,
+        text: emailContent.text,
+        attachments: [{
+            filename: `Factura-${safeNumber}.pdf`,
+            content: pdf.toString('base64')
+        }]
+    });
     const response = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
             Authorization: `Bearer ${resendApiKey}`,
             'Content-Type': 'application/json',
-            'Idempotency-Key': createHash('sha256').update(invoice.id).digest('hex')
+            'Idempotency-Key': createHash('sha256')
+                .update(invoice.id)
+                .update('\0')
+                .update(requestBody)
+                .digest('hex')
         },
         signal: AbortSignal.timeout(15000),
-        body: JSON.stringify({
-            from: resendFromEmail,
-            to: [recipient],
-            subject: `${invoice.title || 'Factura'} ${invoice.number} · ${issuer.name}`,
-            html: emailContent.html,
-            text: emailContent.text,
-            attachments: [{
-                filename: `Factura-${safeNumber}.pdf`,
-                content: pdf.toString('base64')
-            }]
-        })
+        body: requestBody
     });
     if (!response.ok) {
         let responseBody;
@@ -1694,6 +1755,107 @@ async function sendInvoiceWithStatus(invoice, issuer, session) {
     }
 }
 
+function getInvoiceReminderEvent(invoice, today) {
+    if (!isValidContractPaymentDate(invoice.dueDate)) return null;
+    if (invoice.dueDate === today) return { key: 'due', label: 'Recordatorio: vencimiento hoy' };
+    if (addContractDays(invoice.dueDate, 3) === today) {
+        return { key: 'overdue-3', label: 'Recordatorio: factura vencida hace 3 días' };
+    }
+    if (addContractDays(invoice.dueDate, 7) === today) {
+        return { key: 'overdue-7', label: 'Recordatorio: factura vencida hace 7 días' };
+    }
+    return null;
+}
+
+async function saveInvoiceReminderRecord(session, key, value, ignoreDuplicate = false) {
+    return companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+        method: 'POST',
+        prefer: ignoreDuplicate
+            ? 'resolution=ignore-duplicates,return=representation'
+            : 'resolution=merge-duplicates,return=minimal',
+        body: { key, value }
+    });
+}
+
+async function sendInvoiceReminder(session, invoice, issuer, event) {
+    const key = `invoice-reminder:${invoice.id}:${event.key}`;
+    const attemptedAt = new Date().toISOString();
+    const record = {
+        invoiceId: invoice.id,
+        eventKey: event.key,
+        label: event.label,
+        status: 'pending',
+        attemptedAt
+    };
+    const inserted = await saveInvoiceReminderRecord(session, key, record, true);
+    if (!inserted.length) return { sent: false, duplicate: true };
+    try {
+        const response = await sendInvoiceEmail(invoice, issuer, { reminderLabel: event.label });
+        await saveInvoiceReminderRecord(session, key, {
+            ...record,
+            status: 'sent',
+            sentAt: new Date().toISOString(),
+            providerId: typeof response?.id === 'string' ? response.id.slice(0, 200) : ''
+        });
+        return { sent: true };
+    } catch (error) {
+        await saveInvoiceReminderRecord(session, key, {
+            ...record,
+            status: 'failed',
+            failedAt: new Date().toISOString(),
+            error: error.message.slice(0, 300)
+        });
+        throw error;
+    }
+}
+
+async function getInvoiceReminderHistory(session, invoices) {
+    const reminderRows = await getSettingsRowsByPrefix('invoice-reminder:', session);
+    const remindersByInvoice = new Map();
+    for (const row of reminderRows) {
+        const invoiceId = row.value?.invoiceId;
+        if (typeof invoiceId !== 'string') continue;
+        const reminders = remindersByInvoice.get(invoiceId) || [];
+        reminders.push(row.value);
+        remindersByInvoice.set(invoiceId, reminders);
+    }
+    return invoices.map(invoice => ({
+        ...invoice,
+        reminders: (remindersByInvoice.get(invoice.id) || [])
+            .sort((a, b) => String(a.attemptedAt).localeCompare(String(b.attemptedAt)))
+    }));
+}
+
+async function executeInvoiceRemindersForCompany(today, companyId, issuer) {
+    const session = { companyId, system: true };
+    const invoices = await listInvoices(session);
+    const result = { sent: 0, skipped: 0, failed: [] };
+    for (const invoice of invoices) {
+        if (invoice.status !== 'Pendiente') continue;
+        const event = getInvoiceReminderEvent(invoice, today);
+        if (!event ||
+            (event.key === 'due' && invoice.date === today) ||
+            (event.key === 'due' && invoice.automaticContract?.email?.sentAt?.slice(0, 10) === today)) {
+            continue;
+        }
+        try {
+            const outcome = await sendInvoiceReminder(session, invoice, issuer, event);
+            if (outcome.sent) result.sent++;
+            else result.skipped++;
+        } catch (error) {
+            const failure = {
+                invoiceId: invoice.id,
+                number: invoice.number,
+                event: event.key,
+                message: error.message.slice(0, 300)
+            };
+            result.failed.push(failure);
+            console.error('Invoice payment reminder failed:', failure);
+        }
+    }
+    return result;
+}
+
 function getAutomaticInvoiceIdentity(contractId, dueDate) {
     const digest = createHash('sha256').update(`${contractId}:${dueDate}`).digest('hex');
     return {
@@ -1716,41 +1878,29 @@ function getClientInitials(clientName) {
     return initials.slice(0, 12) || 'CLI';
 }
 
-async function getNextContractInvoiceNumber(session, invoices, clientName) {
-    const lastNumber = invoices.reduce((max, invoice) => {
-        const match = String(invoice.number || '').match(/^C-FAC-(\d+)-/i);
-        return match ? Math.max(max, Number(match[1])) : max;
-    }, 0);
-    const counterKey = 'contract-invoice-sequence';
-    const rows = await companyRequest(
-        session,
-        'facturapro_settings',
-        `select=value&key=eq.${encodeURIComponent(counterKey)}&limit=1`
+async function getNextContractInvoiceNumber(session, clientName) {
+    const sequence = await supabaseRequest(
+        'rpc/facturapro_next_contract_invoice_number',
+        '',
+        {
+            method: 'POST',
+            body: { p_empresa_id: validateCompanyId(session.companyId) },
+            ...(session.system ? {} : { accessToken: session.accessToken })
+        }
     );
-    const storedNextNumber = Number(rows[0]?.value);
-    const sequence = Math.max(
-        lastNumber + 1,
-        Number.isSafeInteger(storedNextNumber) && storedNextNumber >= 1 ? storedNextNumber : 1
-    );
-    await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
-        method: 'POST',
-        prefer: 'resolution=merge-duplicates,return=minimal',
-        body: { key: counterKey, value: sequence + 1 }
-    });
+    if (!Number.isSafeInteger(sequence) || sequence < 1) {
+        throw new Error('Supabase devolvió un correlativo de factura inválido.');
+    }
     return `C-FAC-${String(sequence).padStart(4, '0')}-${getClientInitials(clientName)}`;
 }
 
-async function ensureContractInvoiceNumber(session, invoice, contract = null, invoices = null) {
+async function ensureContractInvoiceNumber(session, invoice, contract = null) {
     const numberMatch = String(invoice.number || '').match(/^C-FAC-(\d+)-[A-Z0-9]+$/i);
     const shouldRenumber = !numberMatch || Number(numberMatch[1]) === 0;
     const paymentMethod = invoice.paymentMethod || contract?.paymentMethod || getInvoicePaymentMethod(invoice);
     if (!shouldRenumber && paymentMethod === invoice.paymentMethod) return invoice;
     const number = shouldRenumber
-        ? await getNextContractInvoiceNumber(
-            session,
-            invoices || await listInvoices(session),
-            invoice.client?.name
-        )
+        ? await getNextContractInvoiceNumber(session, invoice.client?.name)
         : invoice.number;
     const updatedInvoice = { ...invoice, number, paymentMethod, updatedAt: new Date().toISOString() };
     await saveInvoice(session, updatedInvoice);
@@ -1767,15 +1917,14 @@ async function normalizeContractInvoiceNumbers(session, invoices, contracts) {
         const updatedInvoice = await ensureContractInvoiceNumber(
             session,
             invoice,
-            contract,
-            normalized
+            contract
         );
         normalized = normalized.map(item => item.id === updatedInvoice.id ? updatedInvoice : item);
     }
     return normalized;
 }
 
-async function createContractInvoice(contract, charge, date, catalogClient, invoices, session) {
+async function createContractInvoice(contract, charge, date, catalogClient, session) {
     const amount = Number(charge.amount ?? contract.defaultChargeAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
         const error = new Error('El período no tiene un monto válido configurado.');
@@ -1787,7 +1936,7 @@ async function createContractInvoice(contract, charge, date, catalogClient, invo
     return {
         ...validateInvoice({
             id: identity.id,
-            number: await getNextContractInvoiceNumber(session, invoices, clientName),
+            number: await getNextContractInvoiceNumber(session, clientName),
             status: charge.paidAt ? 'Pagada' : 'Pendiente',
             date,
             dueDate: charge.dueDate,
@@ -1830,7 +1979,12 @@ async function executeContractInvoiceAutomationForCompany(today, companyId) {
         getIssuer(session)
     ]);
     const invoiceById = new Map(invoices.map(invoice => [invoice.id, invoice]));
-    const result = { created: 0, emailed: 0, failed: [] };
+    const result = {
+        created: 0,
+        emailed: 0,
+        reminders: { sent: 0, skipped: 0 },
+        failed: []
+    };
     for (const contract of contracts) {
         if (!contract.generateInvoices || !contract.collectionStartedAt) continue;
         const dueCharges = new Map((contract.charges || [])
@@ -1859,7 +2013,6 @@ async function executeContractInvoiceAutomationForCompany(today, companyId) {
                         charge,
                         today,
                         catalogClient,
-                        [...invoiceById.values()],
                         session
                     );
                     await saveInvoice(session, invoice);
@@ -1873,8 +2026,7 @@ async function executeContractInvoiceAutomationForCompany(today, companyId) {
                     invoice = await ensureContractInvoiceNumber(
                         session,
                         invoice,
-                        contract,
-                        [...invoiceById.values()]
+                        contract
                     );
                     invoiceById.set(invoice.id, invoice);
                 }
@@ -1895,17 +2047,22 @@ async function executeContractInvoiceAutomationForCompany(today, companyId) {
             }
         }
     }
+    const reminderResult = await executeInvoiceRemindersForCompany(today, companyId, issuer);
+    result.reminders = { sent: reminderResult.sent, skipped: reminderResult.skipped };
+    result.failed.push(...reminderResult.failed);
     return result;
 }
 
 async function executeContractInvoiceAutomation(today) {
     const companies = await supabaseRequest('facturapro_companies', 'select=id');
-    const total = { created: 0, emailed: 0, failed: [] };
+    const total = { created: 0, emailed: 0, reminders: { sent: 0, skipped: 0 }, failed: [] };
     for (const company of companies) {
         try {
             const result = await executeContractInvoiceAutomationForCompany(today, company.id);
             total.created += result.created;
             total.emailed += result.emailed;
+            total.reminders.sent += result.reminders.sent;
+            total.reminders.skipped += result.reminders.skipped;
             total.failed.push(...result.failed.map(failure => ({ ...failure, companyId: company.id })));
         } catch (error) {
             const failure = { companyId: company.id, message: error.message.slice(0, 300) };
@@ -2422,9 +2579,10 @@ async function handleApi(request, response, url) {
             listContracts(session)
         ]);
         const normalizedInvoices = await normalizeContractInvoiceNumbers(session, invoices, contracts);
+        const invoicesWithReminders = await getInvoiceReminderHistory(session, normalizedInvoices);
         return jsonResponse(response, 200, {
             issuer,
-            invoices: normalizedInvoices,
+            invoices: invoicesWithReminders,
             resendConfigured,
             company: { id: session.companyId, plan: session.plan, role: session.role }
         });
@@ -2494,7 +2652,6 @@ async function handleApi(request, response, url) {
                 charge,
                 getCurrentPanamaDate(),
                 catalogClient,
-                await listInvoices(session),
                 session
             );
             await saveInvoice(session, invoice);
@@ -2699,11 +2856,27 @@ async function handleApi(request, response, url) {
     if (method === 'GET' && path === '/api/invoices') {
         const [invoices, contracts] = await Promise.all([listInvoices(session), listContracts(session)]);
         return jsonResponse(response, 200, {
-            invoices: await normalizeContractInvoiceNumbers(session, invoices, contracts)
+            invoices: await getInvoiceReminderHistory(
+                session,
+                await normalizeContractInvoiceNumbers(session, invoices, contracts)
+            )
         });
     }
     if (method === 'POST' && path === '/api/invoices') {
-        const invoice = validateInvoice(await readJson(request));
+        const invoiceInput = await readJson(request);
+        const validatedInvoice = validateInvoice(invoiceInput);
+        if (validatedInvoice.status === 'Anulada' && !validatedInvoice.voidReason) {
+            return jsonResponse(response, 400, { error: 'Indica el motivo de anulación.' });
+        }
+        if (validatedInvoice.status === 'Pagada' && !validatedInvoice.paidAt) {
+            validatedInvoice.paidAt = getCurrentPanamaDate();
+        }
+        const invoice = addInvoiceAuditEntry(validatedInvoice, {
+            action: validatedInvoice.status === 'Anulada' ? 'voided' : 'created',
+            actor: session.email,
+            reason: validatedInvoice.voidReason,
+            changedFields: ['invoice']
+        });
         await saveInvoice(session, invoice);
         return jsonResponse(response, 201, { invoice });
     }
@@ -2719,18 +2892,50 @@ async function handleApi(request, response, url) {
         if (method === 'PUT' && !path.endsWith('/status')) {
             const input = await readJson(request);
             const validatedInvoice = validateInvoice({ ...input, id });
+            if (validatedInvoice.status === 'Anulada' && existing.status !== 'Anulada' &&
+                !validatedInvoice.voidReason) {
+                return jsonResponse(response, 400, { error: 'Indica el motivo de anulación.' });
+            }
+            if (validatedInvoice.status === 'Anulada' && !validatedInvoice.voidReason) {
+                validatedInvoice.voidReason = existing.voidReason || '';
+            }
+            validatedInvoice.paidAt = validatedInvoice.status === 'Pagada'
+                ? validatedInvoice.paidAt || existing.paidAt || getCurrentPanamaDate()
+                : '';
             const invoice = existing.automaticContract
                 ? { ...validatedInvoice, automaticContract: existing.automaticContract }
                 : validatedInvoice;
-            await saveInvoice(session, invoice);
-            return jsonResponse(response, 200, { invoice });
+            const auditedInvoice = auditInvoiceChange(
+                existing,
+                invoice,
+                session,
+                validatedInvoice.status === 'Anulada' ? validatedInvoice.voidReason : ''
+            );
+            await saveInvoice(session, auditedInvoice);
+            return jsonResponse(response, 200, { invoice: auditedInvoice });
         }
         if (method === 'PATCH' && path.endsWith('/status')) {
             const body = await readJson(request);
             if (!['Pendiente', 'Pagada', 'Anulada'].includes(body.status)) {
                 return jsonResponse(response, 400, { error: 'El estado de la factura no es válido.' });
             }
-            const invoice = { ...existing, status: body.status, updatedAt: new Date().toISOString() };
+            const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+            if (reason.length > 500) {
+                return jsonResponse(response, 400, { error: 'El motivo de anulación debe tener hasta 500 caracteres.' });
+            }
+            if (body.status === 'Anulada' && existing.status !== 'Anulada' && !reason) {
+                return jsonResponse(response, 400, { error: 'Indica el motivo de anulación.' });
+            }
+            const updatedInvoice = {
+                ...existing,
+                status: body.status,
+                voidReason: body.status === 'Anulada' ? reason || existing.voidReason || '' : existing.voidReason || '',
+                paidAt: body.status === 'Pagada'
+                    ? existing.paidAt || getCurrentPanamaDate()
+                    : '',
+                updatedAt: new Date().toISOString()
+            };
+            const invoice = auditInvoiceChange(existing, updatedInvoice, session, reason);
             await saveInvoice(session, invoice);
             return jsonResponse(response, 200, { invoice });
         }
@@ -2791,8 +2996,11 @@ function scheduleLocalContractAutomation() {
             const result = await processContractInvoiceAutomation();
             if (result.failed.length) {
                 console.error('Scheduled contract invoice processing completed with failures:', result.failed);
-            } else if (result.created || result.emailed) {
-                console.log(`Scheduled contract invoices: ${result.created} created, ${result.emailed} emailed.`);
+            } else if (result.created || result.emailed || result.reminders.sent) {
+                console.log(
+                    `Scheduled invoices: ${result.created} created, ${result.emailed} emailed, ` +
+                    `${result.reminders.sent} reminders sent.`
+                );
             }
         } catch (error) {
             console.error('Scheduled contract invoice processing failed:', error);

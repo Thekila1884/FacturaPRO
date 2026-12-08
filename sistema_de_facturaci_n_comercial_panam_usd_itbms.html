@@ -904,17 +904,21 @@
                     </button>
                 </div>
             </div>
-            <div class="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-4">
+            <div class="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-2 lg:grid-cols-6">
                 <div><label for="report-date-from" class="mb-1 block text-xs font-semibold text-slate-600">Desde</label><input id="report-date-from" type="date" onchange="renderReports()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
                 <div><label for="report-date-to" class="mb-1 block text-xs font-semibold text-slate-600">Hasta</label><input id="report-date-to" type="date" onchange="renderReports()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
                 <div><label for="report-status" class="mb-1 block text-xs font-semibold text-slate-600">Estado</label><select id="report-status" onchange="renderReports()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"><option value="ALL">Todos</option><option value="Pendiente">Pendiente</option><option value="Pagada">Pagada</option><option value="Anulada">Anulada</option></select></div>
+                <div><label for="report-client" class="mb-1 block text-xs font-semibold text-slate-600">Cliente</label><select id="report-client" onchange="renderReports()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">Todos los clientes</option></select></div>
+                <div><label for="report-contract" class="mb-1 block text-xs font-semibold text-slate-600">Contrato</label><select id="report-contract" onchange="renderReports()" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">Todos los contratos</option></select></div>
                 <div class="flex items-end"><button type="button" onclick="resetReportFilters()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Este año</button></div>
             </div>
             <p id="report-filter-error" class="hidden rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert"></p>
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-500">Facturas</p><p id="report-invoice-count" class="mt-2 text-2xl font-extrabold text-slate-900">0</p></article>
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-500">Total válido</p><p id="report-total" class="mt-2 text-2xl font-extrabold text-emerald-700">$0.00</p><p class="mt-1 text-xs text-slate-500">Excluye anuladas</p></article>
                 <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-500">ITBMS válido</p><p id="report-itbms" class="mt-2 text-2xl font-extrabold text-blue-700">$0.00</p><p class="mt-1 text-xs text-slate-500">Excluye anuladas</p></article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-500">Cobradas</p><p id="report-paid" class="mt-2 text-2xl font-extrabold text-emerald-700">$0.00</p></article>
+                <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-xs font-semibold uppercase text-slate-500">Pendiente / vencido</p><p id="report-pending" class="mt-2 text-2xl font-extrabold text-amber-700">$0.00</p><p id="report-overdue" class="mt-1 text-xs text-rose-600">$0.00 vencido</p></article>
             </div>
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="overflow-x-auto">
@@ -1272,6 +1276,10 @@
                                 <option value="Pagada">Pagada</option>
                                 <option value="Anulada">Anulada</option>
                             </select>
+                        </div>
+                        <div id="invoice-void-reason-wrap" class="hidden sm:col-span-2">
+                            <label for="inv-void-reason" class="block text-xs font-semibold text-rose-700 mb-1">Motivo de anulación *</label>
+                            <textarea id="inv-void-reason" rows="2" maxlength="500" oninput="updatePreview()" placeholder="Explica por qué se anula este documento." class="w-full rounded-xl border border-rose-200 px-3.5 py-2 text-sm focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 outline-none"></textarea>
                         </div>
 
                         <div>
@@ -2366,6 +2374,10 @@
             const invPayment = document.getElementById('inv-payment-terms').value;
 
             document.getElementById('prev-inv-number').textContent = invNumber;
+            document.getElementById('invoice-void-reason-wrap').classList.toggle(
+                'hidden',
+                invStatus !== 'Anulada'
+            );
             document.getElementById('prev-inv-date').textContent = formatDateReadable(invDate);
             document.getElementById('prev-inv-due-date').textContent = formatDateReadable(invDueDate);
             document.getElementById('prev-inv-payment').textContent = invPayment;
@@ -2472,6 +2484,7 @@
             document.getElementById('inv-date').value = getTodayISO();
             document.getElementById('inv-due-date').value = getFutureDateISO(15);
             document.getElementById('inv-payment-terms').value = 'Contado';
+            document.getElementById('inv-void-reason').value = '';
 
             document.getElementById('client-name').value = '';
             document.getElementById('client-ruc').value = '';
@@ -2503,6 +2516,7 @@
                 date: document.getElementById('inv-date').value || getTodayISO(),
                 dueDate: document.getElementById('inv-due-date').value || getTodayISO(),
                 paymentTerms: document.getElementById('inv-payment-terms').value,
+                voidReason: document.getElementById('inv-void-reason').value.trim(),
                 client: {
                     name: document.getElementById('client-name').value.trim() || 'Cliente General / Contado',
                     ruc: document.getElementById('client-ruc').value.trim(),
@@ -2535,6 +2549,12 @@
             if (!invNumber) {
                 showToast('Por favor ingresa un número de factura válido.', 'error');
                 document.getElementById('inv-number').focus();
+                return;
+            }
+            if (document.getElementById('inv-status').value === 'Anulada' &&
+                !document.getElementById('inv-void-reason').value.trim()) {
+                showToast('Indica el motivo de anulación para guardar la factura.', 'error');
+                document.getElementById('inv-void-reason').focus();
                 return;
             }
             const invoiceRecord = collectCurrentInvoiceRecord();
@@ -2590,6 +2610,7 @@
             }
 
             document.getElementById('inv-payment-terms').value = inv.paymentTerms || 'Contado';
+            document.getElementById('inv-void-reason').value = inv.voidReason || '';
             document.getElementById('client-name').value = inv.client.name || '';
             document.getElementById('client-ruc').value = inv.client.ruc || '';
             document.getElementById('client-dv').value = inv.client.dv || '';
@@ -2630,10 +2651,17 @@
             const order = ['Pendiente', 'Pagada', 'Anulada'];
             const currentIdx = order.indexOf(savedInvoices[idx].status);
             const nextStatus = order[(currentIdx + 1) % order.length];
+            const reason = nextStatus === 'Anulada'
+                ? (window.prompt(`Indica el motivo para anular ${savedInvoices[idx].number}:`) || '').trim()
+                : '';
+            if (nextStatus === 'Anulada' && !reason) {
+                showToast('No se anuló la factura: el motivo es obligatorio.', 'info');
+                return;
+            }
             try {
                 const result = await apiRequest(`/api/invoices/${encodeURIComponent(id)}/status`, {
                     method: 'PATCH',
-                    body: JSON.stringify({ status: nextStatus })
+                    body: JSON.stringify({ status: nextStatus, reason })
                 });
                 savedInvoices[idx] = result.invoice;
                 renderHistoryTable();
@@ -2870,13 +2898,38 @@
             document.getElementById('report-date-from').value = `${today.slice(0, 4)}-01-01`;
             document.getElementById('report-date-to').value = today;
             document.getElementById('report-status').value = 'ALL';
+            document.getElementById('report-client').value = '';
+            document.getElementById('report-contract').value = '';
             renderReports();
+        }
+
+        function updateReportFilterOptions() {
+            const clientSelect = document.getElementById('report-client');
+            const selectedClient = clientSelect.value;
+            const clientNames = [...new Set(savedInvoices
+                .map(invoice => invoice.client?.name || 'Cliente General')
+                .filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
+            clientSelect.replaceChildren(new Option('Todos los clientes', ''));
+            clientNames.forEach(name => clientSelect.appendChild(new Option(name, name)));
+            if (clientNames.includes(selectedClient)) clientSelect.value = selectedClient;
+
+            const contractSelect = document.getElementById('report-contract');
+            const selectedContract = contractSelect.value;
+            contractSelect.replaceChildren(new Option('Todos los contratos', ''));
+            savedContracts.forEach(contract => contractSelect.appendChild(
+                new Option(`${getContractClientName(contract)} · ${contract.description}`, contract.id)
+            ));
+            if (savedContracts.some(contract => contract.id === selectedContract)) {
+                contractSelect.value = selectedContract;
+            }
         }
 
         function getReportInvoices() {
             const from = document.getElementById('report-date-from').value;
             const to = document.getElementById('report-date-to').value;
             const status = document.getElementById('report-status').value;
+            const client = document.getElementById('report-client').value;
+            const contract = document.getElementById('report-contract').value;
             const error = from && to && from > to ? 'La fecha inicial no puede ser posterior a la fecha final.' : '';
             document.getElementById('report-filter-error').textContent = error;
             document.getElementById('report-filter-error').classList.toggle('hidden', !error);
@@ -2885,18 +2938,40 @@
                 const date = typeof invoice.date === 'string' ? invoice.date.slice(0, 10) : '';
                 return (!from || (date && date >= from)) &&
                     (!to || (date && date <= to)) &&
-                    (status === 'ALL' || invoice.status === status);
+                    (status === 'ALL' || invoice.status === status) &&
+                    (!client || (invoice.client?.name || 'Cliente General') === client) &&
+                    (!contract || invoice.automaticContract?.contractId === contract);
             }).sort((a, b) => String(b.date).localeCompare(String(a.date)));
         }
 
-        function renderReports() {
-            const invoices = getReportInvoices();
+        function getReportMetrics(invoices) {
             const validInvoices = invoices.filter(invoice => invoice.status !== 'Anulada');
-            const total = validInvoices.reduce((sum, invoice) => sum + (Number(invoice.totals?.grandTotal) || 0), 0);
-            const itbms = validInvoices.reduce((sum, invoice) => sum + (Number(invoice.totals?.itbms) || 0), 0);
+            const pendingInvoices = validInvoices.filter(invoice => invoice.status === 'Pendiente');
+            const sum = list => list.reduce(
+                (total, invoice) => total + (Number(invoice.totals?.grandTotal) || 0),
+                0
+            );
+            return {
+                total: sum(validInvoices),
+                itbms: validInvoices.reduce((total, invoice) =>
+                    total + (Number(invoice.totals?.itbms) || 0), 0),
+                paid: sum(validInvoices.filter(invoice => invoice.status === 'Pagada')),
+                pending: sum(pendingInvoices),
+                overdue: sum(pendingInvoices.filter(invoice =>
+                    invoice.dueDate && invoice.dueDate < getTodayISO()))
+            };
+        }
+
+        function renderReports() {
+            updateReportFilterOptions();
+            const invoices = getReportInvoices();
+            const metrics = getReportMetrics(invoices);
             document.getElementById('report-invoice-count').textContent = invoices.length.toLocaleString('es-PA');
-            document.getElementById('report-total').textContent = formatUSD(total);
-            document.getElementById('report-itbms').textContent = formatUSD(itbms);
+            document.getElementById('report-total').textContent = formatUSD(metrics.total);
+            document.getElementById('report-itbms').textContent = formatUSD(metrics.itbms);
+            document.getElementById('report-paid').textContent = formatUSD(metrics.paid);
+            document.getElementById('report-pending').textContent = formatUSD(metrics.pending);
+            document.getElementById('report-overdue').textContent = `${formatUSD(metrics.overdue)} vencido`;
             const tbody = document.getElementById('report-tbody');
             tbody.replaceChildren();
             document.getElementById('report-empty').classList.toggle('hidden', invoices.length > 0);
@@ -2954,8 +3029,26 @@
             'Tipo de descuento', 'Valor de descuento', 'Notas', 'ID de línea', 'Cantidad',
             'Descripción', 'Precio unitario USD', 'Aplica ITBMS', 'Subtotal de línea USD',
             'Exento USD', 'Gravado USD', 'Subtotal USD', 'Descuento USD', 'ITBMS USD',
-            'Total USD', 'Actualizada'
+            'Total USD', 'Actualizada', 'Motivo de anulación', 'Fecha de pago', 'Historial de auditoría'
         ];
+
+        function formatInvoiceAuditTrail(invoice) {
+            return (invoice.auditTrail || []).map(entry => {
+                const timestamp = new Date(entry.at);
+                const at = Number.isNaN(timestamp.getTime())
+                    ? String(entry.at || '')
+                    : timestamp.toLocaleString('es-PA');
+                return [
+                    at,
+                    entry.action,
+                    entry.actor,
+                    entry.previousStatus && `Estado anterior: ${entry.previousStatus}`,
+                    entry.status && `Estado: ${entry.status}`,
+                    entry.reason && `Motivo: ${entry.reason}`,
+                    entry.changedFields?.length && `Campos: ${entry.changedFields.join(', ')}`
+                ].filter(Boolean).join(' · ');
+            }).join('\n');
+        }
 
         function invoiceCsvRows(invoices, extraValues = new Map()) {
             return invoices.flatMap(invoice => {
@@ -2969,7 +3062,8 @@
                     Number(item.qty || 0) * Number(item.price || 0),
                     invoice.totals?.exempt, invoice.totals?.taxable, invoice.totals?.subtotal,
                     invoice.totals?.discount, invoice.totals?.itbms, invoice.totals?.grandTotal,
-                    invoice.updatedAt, ...(extraValues.get(invoice.id) || [])
+                    invoice.updatedAt, invoice.voidReason, invoice.paidAt,
+                    formatInvoiceAuditTrail(invoice), ...(extraValues.get(invoice.id) || [])
                 ]);
             });
         }
@@ -3238,6 +3332,8 @@
                     ['Teléfono', invoice.client?.phone], ['Correo', invoice.client?.email],
                     ['Dirección', invoice.client?.address], ['Tipo de descuento', invoice.discountType],
                     ['Valor de descuento', invoice.discountValue], ['Notas', invoice.notes],
+                    ['Motivo de anulación', invoice.voidReason], ['Fecha de pago', invoice.paidAt],
+                    ['Historial de auditoría', formatInvoiceAuditTrail(invoice)],
                     ['Actualizada', invoice.updatedAt]
                 ];
                 fields.push(...(extraFields.get(invoice.id) || []));
@@ -3280,8 +3376,27 @@
                 ['Teléfono', invoice.client?.phone], ['Correo', invoice.client?.email],
                 ['Dirección', invoice.client?.address], ['Tipo de descuento', invoice.discountType],
                 ['Valor del descuento', invoice.discountValue], ['Notas', invoice.notes],
+                ['Motivo de anulación', invoice.voidReason], ['Fecha de pago', invoice.paidAt],
                 ['Actualizada', invoice.updatedAt]
             ]));
+            const auditHeading = document.createElement('h3');
+            auditHeading.className = 'mt-5 text-sm font-bold text-slate-100';
+            auditHeading.textContent = 'Historial de cambios';
+            content.appendChild(auditHeading);
+            content.appendChild(createDetailFields((invoice.auditTrail || []).slice().reverse().map(entry => [
+                new Date(entry.at).toLocaleString('es-PA'),
+                `${entry.action} · ${entry.actor}${entry.reason ? ` · ${entry.reason}` : ''}`
+            ])));
+            if (invoice.reminders?.length) {
+                const reminderHeading = document.createElement('h3');
+                reminderHeading.className = 'mt-5 text-sm font-bold text-slate-100';
+                reminderHeading.textContent = 'Recordatorios de cobro';
+                content.appendChild(reminderHeading);
+                content.appendChild(createDetailFields(invoice.reminders.slice().reverse().map(reminder => [
+                    reminder.label,
+                    `${reminder.status}${reminder.sentAt ? ` · ${new Date(reminder.sentAt).toLocaleString('es-PA')}` : ''}${reminder.error ? ` · ${reminder.error}` : ''}`
+                ])));
+            }
             const itemsHeading = document.createElement('h3');
             itemsHeading.className = 'mt-5 text-sm font-bold text-slate-100';
             itemsHeading.textContent = 'Detalle de líneas';
@@ -3367,12 +3482,15 @@
                 showToast('Corrige el rango de fechas antes de exportar.', 'error');
                 return;
             }
-            const validInvoices = invoices.filter(invoice => invoice.status !== 'Anulada');
+            const metrics = getReportMetrics(invoices);
             const filename = `facturapro-reporte-${document.getElementById('report-date-from').value || 'inicio'}-${document.getElementById('report-date-to').value || 'hoy'}`;
             downloadInvoiceModuleCsv(filename, invoices, [
                 ['Facturas', invoices.length],
-                ['Total válido USD', validInvoices.reduce((sum, invoice) => sum + (Number(invoice.totals?.grandTotal) || 0), 0)],
-                ['ITBMS válido USD', validInvoices.reduce((sum, invoice) => sum + (Number(invoice.totals?.itbms) || 0), 0)]
+                ['Total válido USD', metrics.total],
+                ['ITBMS válido USD', metrics.itbms],
+                ['Cobradas USD', metrics.paid],
+                ['Pendientes USD', metrics.pending],
+                ['Vencido USD', metrics.overdue]
             ]);
         }
 
@@ -3385,11 +3503,16 @@
             const from = document.getElementById('report-date-from').value || 'Sin límite';
             const to = document.getElementById('report-date-to').value || 'Sin límite';
             const status = document.getElementById('report-status').selectedOptions[0].textContent;
-            const validInvoices = invoices.filter(invoice => invoice.status !== 'Anulada');
-            printInvoiceRecords('Reporte de facturación', `Período: ${from} a ${to} • Estado: ${status} • ${invoices.length} factura(s)`, invoices, new Map(), [
+            const metrics = getReportMetrics(invoices);
+            const client = document.getElementById('report-client').selectedOptions[0].textContent;
+            const contract = document.getElementById('report-contract').selectedOptions[0].textContent;
+            printInvoiceRecords('Reporte de facturación', `Período: ${from} a ${to} • Estado: ${status} • Cliente: ${client} • Contrato: ${contract} • ${invoices.length} factura(s)`, invoices, new Map(), [
                 ['Facturas', invoices.length],
-                ['Total válido', formatUSD(validInvoices.reduce((sum, invoice) => sum + (Number(invoice.totals?.grandTotal) || 0), 0))],
-                ['ITBMS válido', formatUSD(validInvoices.reduce((sum, invoice) => sum + (Number(invoice.totals?.itbms) || 0), 0))]
+                ['Total válido', formatUSD(metrics.total)],
+                ['ITBMS válido', formatUSD(metrics.itbms)],
+                ['Cobradas', formatUSD(metrics.paid)],
+                ['Pendientes', formatUSD(metrics.pending)],
+                ['Vencido', formatUSD(metrics.overdue)]
             ]);
         }
 

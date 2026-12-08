@@ -1,12 +1,13 @@
-import { createCipheriv, randomBytes } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
+import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 const backupTables = [
     { name: 'facturapro_companies', order: 'id.asc' },
     { name: 'facturapro_memberships', order: 'empresa_id.asc,user_id.asc' },
     { name: 'facturapro_settings', order: 'empresa_id.asc,key.asc' },
-    { name: 'facturapro_invoices', order: 'empresa_id.asc,id.asc' }
+    { name: 'facturapro_invoices', order: 'empresa_id.asc,id.asc' },
+    { name: 'facturapro_invoice_sequences', order: 'empresa_id.asc' }
 ];
 const backupPrefix = 'facturapro/backups/';
 const backupRetentionDays = 30;
@@ -27,6 +28,34 @@ export function encryptBackupDocument(document, keyInput, nonce = randomBytes(12
     const compressed = gzipSync(Buffer.from(JSON.stringify(document)), { level: 9 });
     const ciphertext = Buffer.concat([cipher.update(compressed), cipher.final()]);
     return Buffer.concat([Buffer.from('FPRB1'), nonce, cipher.getAuthTag(), ciphertext]);
+}
+
+export function decryptBackupDocument(buffer, keyInput) {
+    const key = Buffer.isBuffer(keyInput) ? keyInput : getEncryptionKey(keyInput);
+    if (!Buffer.isBuffer(buffer) || buffer.length < 34 || buffer.subarray(0, 5).toString() !== 'FPRB1') {
+        throw new Error('El archivo no tiene el formato de respaldo FacturaPro.');
+    }
+    if (key.length !== 32) throw new Error('La clave del respaldo debe tener 32 bytes.');
+    const nonce = buffer.subarray(5, 17);
+    const authTag = buffer.subarray(17, 33);
+    const decipher = createDecipheriv('aes-256-gcm', key, nonce);
+    decipher.setAuthTag(authTag);
+    const compressed = Buffer.concat([decipher.update(buffer.subarray(33)), decipher.final()]);
+    const document = JSON.parse(gunzipSync(compressed).toString('utf8'));
+    const requiredTables = [
+        'facturapro_companies',
+        'facturapro_memberships',
+        'facturapro_settings',
+        'facturapro_invoices'
+    ];
+    if (document?.format !== 'facturapro-backup-v1' ||
+        !document.tables || typeof document.tables !== 'object' ||
+        requiredTables.some(table => !Array.isArray(document.tables[table])) ||
+        (document.tables.facturapro_invoice_sequences !== undefined &&
+            !Array.isArray(document.tables.facturapro_invoice_sequences))) {
+        throw new Error('El contenido descifrado no tiene las tablas requeridas para restaurar FacturaPro.');
+    }
+    return document;
 }
 
 async function fetchTableRows(table, order, supabaseUrl, serviceKey, fetchImpl) {
