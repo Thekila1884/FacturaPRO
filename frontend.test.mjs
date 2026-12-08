@@ -7,7 +7,7 @@ const html = readFileSync(new URL('./sistema_de_facturaci_n_comercial_panam_usd_
 const inlineScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0]?.[1];
 assert.ok(inlineScript, 'The app must contain its inline script');
 
-test('plans module shows the three monthly plans and is reachable from navigation', () => {
+test('plans module shows the three monthly plans and is reachable from navigation', async () => {
     for (const text of [
         'id="plans-view"',
         'id="tab-btn-plans"',
@@ -49,12 +49,58 @@ test('plans module shows the three monthly plans and is reachable from navigatio
     elements['header-print-button'] = makeElement();
     const context = createAppContext(elements);
     context.lucide = { createIcons() {} };
-    vm.runInContext("switchTab('plans')", context);
+    context.apiRequest = async () => ({ authenticated: true });
+    await vm.runInContext("switchTab('plans')", context);
 
     assert.equal(elements['plans-view'].classList.hidden, false);
     assert.equal(elements['home-view'].classList.hidden, true);
     assert.match(elements['tab-btn-plans'].className, /bg-emerald-600/);
     assert.equal(elements['header-print-button'].classList.hidden, true);
+});
+
+test('tab navigation returns to login when the session is not authorized', async () => {
+    const makeElement = () => ({
+        classList: {
+            hidden: false,
+            toggle(className, force) {
+                if (className === 'hidden') this.hidden = force;
+            },
+            add() {},
+            remove() {}
+        },
+        className: ''
+    });
+    const names = ['home', 'editor', 'history', 'clients', 'reports', 'receivables', 'payments', 'contracts', 'plans', 'team'];
+    const elements = Object.fromEntries(
+        names.flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
+    );
+    for (const id of ['welcome-view', 'auth-view', 'app-header', 'main-workspace', 'header-print-button']) {
+        elements[id] = makeElement();
+    }
+    const context = createAppContext(elements);
+    vm.runInContext("savedInvoices = [{ id: 'private-invoice' }]", context);
+    context.apiRequest = async () => ({ authenticated: false });
+    context.showAuthView = () => { context.authWasShown = true; };
+    context.showToast = (message, type) => { context.toast = { message, type }; };
+
+    await vm.runInContext("switchTab('plans')", context);
+
+    assert.equal(context.authWasShown, true);
+    assert.equal(context.toast.type, 'error');
+    assert.match(context.toast.message, /Se cerró la sesión/);
+    assert.equal(elements['plans-view'].classList.hidden, false);
+    assert.equal(vm.runInContext('savedInvoices.length', context), 0);
+});
+
+test('login is prefilled with the owner email but accepts invited collaborator emails', () => {
+    assert.match(
+        html,
+        /id="auth-username"[^>]*value="Emanuel\.cedeno@vendedores\.site"(?! readonly)/
+    );
+    assert.match(
+        html,
+        /id="auth-migration-email"[^>]*value="Emanuel\.cedeno@vendedores\.site" readonly/
+    );
 });
 
 function createAppContext(elements = {}, documentOverrides = {}) {

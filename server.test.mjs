@@ -275,6 +275,14 @@ before(async () => {
     process.env.SUPABASE_URL = `http://127.0.0.1:${supabasePort}`;
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
     process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+    process.env.FACTURAPRO_ALLOWED_EMAILS = [
+        'admin@example.test',
+        'migrated-owner@example.test',
+        'colleague@example.test',
+        'colleague-two@example.test',
+        'colleague-three@example.test',
+        'owner-two@example.test'
+    ].join(',');
     process.env.SUPABASE_AUTH_REDIRECT_URL = 'https://facturapro.test/';
     process.env.FACTURAPRO_PROVISIONING_TOKEN = 'test-private-provisioning-token-long-32';
     process.env.FACTURAPRO_SETUP_TOKEN = 'test-initial-setup-token-000000000001';
@@ -371,7 +379,12 @@ test('Vercel API function exports a callable handler', () => {
 
 test('dispatches Vercel API rewrites to the requested backend path', async () => {
     const status = await api('/api?path=auth%2Fstatus');
-    assert.deepEqual(status, { setupRequired: true, migrationRequired: false, authenticated: false });
+    assert.deepEqual(status, {
+        setupRequired: true,
+        migrationRequired: false,
+        allowedLoginEmail: '',
+        authenticated: false
+    });
 });
 
 test('serves the compiled Tailwind stylesheet without the CDN runtime', async () => {
@@ -406,11 +419,17 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     assert.deepEqual(await api('/api/auth/status'), {
         setupRequired: true,
         migrationRequired: false,
+        allowedLoginEmail: '',
         authenticated: false
     });
     await api('/api/bootstrap', { expected: 401 });
     await api('/api/clients', { expected: 401 });
     await api('/api/contracts', { expected: 401 });
+    await api('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'not-allowed@example.test', password: 'anything' },
+        expected: 401
+    });
     await api('/api/auth/setup', {
         method: 'POST',
         body: { username: 'admin', password: 'Correct-Horse-Battery-1' },
@@ -428,6 +447,16 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     });
     await api('/api/auth/setup', {
         method: 'POST',
+        body: {
+            email: 'not-allowed@example.test',
+            companyName: 'Empresa no autorizada',
+            password: 'Correct-Horse-Battery-1',
+            setupToken: 'test-initial-setup-token-000000000001'
+        },
+        expected: 403
+    });
+    await api('/api/auth/setup', {
+        method: 'POST',
         headers: { 'X-Forwarded-Proto': 'https' },
         body: {
             email: 'admin@example.test',
@@ -441,6 +470,31 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     assert.equal(tables.facturapro_companies.length, 1);
     assert.equal(tables.facturapro_memberships.length, 1);
     assert.deepEqual((await api('/api/bootstrap')).invoices, []);
+    const unauthorizedUser = {
+        id: '99999999-0000-4000-8000-000000000001',
+        email: 'not-allowed@example.test'
+    };
+    authUsers.set(unauthorizedUser.email, { user: unauthorizedUser, password: 'irrelevant' });
+    accessTokenUserIds.set('test-unauthorized-access', unauthorizedUser.id);
+    await api('/api/auth/exchange', {
+        method: 'POST',
+        body: {
+            accessToken: 'test-unauthorized-access',
+            refreshToken: 'test-unauthorized-refresh'
+        },
+        expected: 403
+    });
+    const unauthorizedStatus = await api('/api/auth/status', {
+        headers: {
+            Cookie: 'facturapro_access=test-unauthorized-access; facturapro_refresh=test-unauthorized-refresh'
+        }
+    });
+    assert.equal(unauthorizedStatus.authenticated, false);
+    assert.match(lastSetCookieHeader, /facturapro_access=.*Max-Age=0/);
+    await api('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'admin@example.test', password: 'Correct-Horse-Battery-1' }
+    });
 
     const serverlessRequest = {
         method: 'POST',
@@ -877,6 +931,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     assert.deepEqual(await api('/api/auth/status'), {
         setupRequired: false,
         migrationRequired: false,
+        allowedLoginEmail: '',
         authenticated: false
     });
     await api('/api/auth/login', {
@@ -1013,6 +1068,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     assert.deepEqual(legacyStatus, {
         setupRequired: false,
         migrationRequired: true,
+        allowedLoginEmail: '',
         authenticated: false
     });
     await api('/api/auth/migrate', {

@@ -25,6 +25,12 @@ const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 const sessionDurationMs = 8 * 60 * 60 * 1000;
 const configuredSetupToken = process.env.FACTURAPRO_SETUP_TOKEN;
 const provisioningToken = process.env.FACTURAPRO_PROVISIONING_TOKEN || '';
+const allowedLoginEmails = new Set(
+    (process.env.FACTURAPRO_ALLOWED_EMAILS || 'Emanuel.cedeno@vendedores.site')
+        .split(',')
+        .map(email => email.trim().toLowerCase())
+        .filter(Boolean)
+);
 const supabaseAuthRedirectUrl = process.env.SUPABASE_AUTH_REDIRECT_URL || '';
 const cronSecret = process.env.CRON_SECRET || '';
 const resendApiKey = process.env.RESEND_API_KEY || '';
@@ -193,16 +199,23 @@ async function getSupabaseSession(request, response) {
         `select=empresa_id,email,role&user_id=eq.${encodeURIComponent(user.id)}&limit=2`,
         { accessToken }
     );
-    if (!memberships.length) return null;
+    if (!memberships.length) {
+        clearAuthCookies(response, isSecureRequest(request));
+        return null;
+    }
     if (memberships.length !== 1) {
-        throw new Error('La cuenta está asociada a más de una empresa; falta seleccionar la empresa activa.');
+        clearAuthCookies(response, isSecureRequest(request));
+        return null;
     }
     const companies = await supabaseRequest(
         'facturapro_companies',
         `select=plan&id=eq.${encodeURIComponent(memberships[0].empresa_id)}&limit=1`,
         { accessToken }
     );
-    if (!companies.length) return null;
+    if (!companies.length) {
+        clearAuthCookies(response, isSecureRequest(request));
+        return null;
+    }
     return {
         accessToken,
         refreshToken,
@@ -212,6 +225,11 @@ async function getSupabaseSession(request, response) {
         role: memberships[0].role,
         plan: companies[0].plan
     };
+}
+
+function isAllowedLoginEmail(email) {
+    return typeof email === 'string' &&
+        allowedLoginEmails.has(email.trim().toLowerCase());
 }
 
 function isSecureRequest(request) {
@@ -2042,6 +2060,7 @@ async function handleApi(request, response, url) {
             migrationRequired: Boolean(
                 admin && legacyCompany.length && !legacyOwners.length && !session
             ),
+            allowedLoginEmail: allowedLoginEmails.size === 1 ? [...allowedLoginEmails][0] : '',
             authenticated: Boolean(session)
         });
     }
@@ -2066,6 +2085,9 @@ async function handleApi(request, response, url) {
         const password = typeof body.password === 'string' ? body.password : '';
         if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return jsonResponse(response, 400, { error: 'Ingresa un correo electrónico válido.' });
+        }
+        if (!isAllowedLoginEmail(email)) {
+            return jsonResponse(response, 403, { error: 'El acceso está limitado al correo autorizado.' });
         }
         if (companyName.length < 2 || companyName.length > 200) {
             return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
@@ -2107,6 +2129,9 @@ async function handleApi(request, response, url) {
         }
         if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             return jsonResponse(response, 400, { error: 'Ingresa un correo electrónico válido para Supabase Auth.' });
+        }
+        if (!isAllowedLoginEmail(email)) {
+            return jsonResponse(response, 403, { error: 'El acceso está limitado al correo autorizado.' });
         }
         if (companyName.length < 2 || companyName.length > 200) {
             return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
@@ -2189,7 +2214,10 @@ async function handleApi(request, response, url) {
             `select=empresa_id&user_id=eq.${encodeURIComponent(user.id)}&limit=1`,
             { accessToken: body.accessToken }
         );
-        if (!memberships.length) return jsonResponse(response, 403, { error: 'La cuenta todavía no está asignada a una empresa.' });
+        if (!memberships.length) {
+            clearAuthCookies(response, isSecureRequest(request));
+            return jsonResponse(response, 403, { error: 'La cuenta todavía no está asignada a una empresa.' });
+        }
         setAuthCookies(response, {
             access_token: body.accessToken,
             refresh_token: body.refreshToken,
@@ -2241,6 +2269,9 @@ async function handleApi(request, response, url) {
         const plan = body.plan ?? 'basic';
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
             return jsonResponse(response, 400, { error: 'Ingresa un correo electrónico válido para el propietario.' });
+        }
+        if (!isAllowedLoginEmail(email)) {
+            return jsonResponse(response, 403, { error: 'Solo se permite aprovisionar la cuenta autorizada.' });
         }
         if (companyName.length < 2 || companyName.length > 200) {
             return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
