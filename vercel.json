@@ -7,13 +7,17 @@
     },
     {
       "source": "/",
-      "destination": "/sistema_de_facturaci_n_comercial_panam_usd_itbms.html"
+      "destination": "/index.html"
     }
   ],
   "crons": [
     {
       "path": "/api/cron/contracts",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/cron/backup",
+      "schedule": "0 6 * * *"
     }
   ]
 }

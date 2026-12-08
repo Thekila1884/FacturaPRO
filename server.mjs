@@ -5,17 +5,27 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
+import { createDailyBackup } from './backups.mjs';
 
 const scrypt = promisify(scryptCallback);
 const root = dirname(fileURLToPath(import.meta.url));
 const htmlPath = join(root, 'sistema_de_facturaci_n_comercial_panam_usd_itbms.html');
+const publicHtmlPaths = new Map([
+    ['/', join(root, 'index.html')],
+    ['/index.html', join(root, 'index.html')],
+    ['/que-es-facturapro.html', join(root, 'que-es-facturapro.html')],
+    ['/sistema_de_facturaci_n_comercial_panam_usd_itbms.html', htmlPath]
+]);
 const cssPath = join(root, 'tailwind.css');
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);
 const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '');
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
 const sessionDurationMs = 8 * 60 * 60 * 1000;
 const configuredSetupToken = process.env.FACTURAPRO_SETUP_TOKEN;
+const provisioningToken = process.env.FACTURAPRO_PROVISIONING_TOKEN || '';
+const supabaseAuthRedirectUrl = process.env.SUPABASE_AUTH_REDIRECT_URL || '';
 const cronSecret = process.env.CRON_SECRET || '';
 const resendApiKey = process.env.RESEND_API_KEY || '';
 const resendFromEmail = process.env.RESEND_FROM_EMAIL || '';
@@ -27,6 +37,7 @@ let setupTokenExpiresAt = process.env.VERCEL === '1' && configuredSetupToken
 let setupTokenUsed = false;
 let contractAutomationTimer = null;
 let contractAutomationRun = null;
+let backupTimer = null;
 const achPaymentMethod = 'Transferencia Bancaria (ACH)';
 const defaultPaymentDetails = Object.fromEntries([
     'Contado',
@@ -81,7 +92,7 @@ function readCookies(request) {
     }).filter(([key]) => key));
 }
 
-async function getSession(request) {
+async function getLegacySession(request) {
     const token = readCookies(request).facturapro_session;
     if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
     const tokenHash = createHash('sha256').update(token).digest('hex');
@@ -96,6 +107,111 @@ async function getSession(request) {
         return null;
     }
     return { tokenHash };
+}
+
+function authCookie(name, value, maxAge, secure) {
+    return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
+}
+
+function clearAuthCookies(response, secure) {
+    response.setHeader('Set-Cookie', [
+        authCookie('facturapro_access', '', 0, secure),
+        authCookie('facturapro_refresh', '', 0, secure),
+        sessionCookie('', 0, secure)
+    ]);
+}
+
+function setAuthCookies(response, auth, secure) {
+    const expiresIn = Math.max(60, Math.min(Number(auth.expires_in) || 3600, 3600));
+    response.setHeader('Set-Cookie', [
+        authCookie('facturapro_access', auth.access_token, expiresIn, secure),
+        authCookie('facturapro_refresh', auth.refresh_token, 60 * 60 * 24 * 30, secure),
+        sessionCookie('', 0, secure)
+    ]);
+}
+
+async function authRequest(path, { method = 'GET', body, accessToken, admin = false } = {}) {
+    if (!supabaseAnonKey) {
+        const error = new Error('Configura SUPABASE_ANON_KEY para habilitar la autenticación y RLS multiempresa.');
+        error.status = 503;
+        throw error;
+    }
+    const apiKey = admin ? supabaseServiceRoleKey : supabaseAnonKey;
+    const response = await fetch(`${supabaseUrl}/auth/v1/${path}`, {
+        method,
+        headers: {
+            apikey: apiKey,
+            Authorization: `Bearer ${admin ? supabaseServiceRoleKey : accessToken || supabaseAnonKey}`,
+            'Content-Type': 'application/json'
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    });
+    const text = await response.text();
+    const result = text ? JSON.parse(text) : null;
+    if (!response.ok) {
+        const error = new Error(result?.msg || result?.message || result?.error_description ||
+            'No se pudo completar la operación de autenticación.');
+        error.status = response.status;
+        throw error;
+    }
+    return result;
+}
+
+async function getSupabaseSession(request, response) {
+    const cookies = readCookies(request);
+    let accessToken = cookies.facturapro_access;
+    let refreshToken = cookies.facturapro_refresh;
+    if (!accessToken || !refreshToken) return null;
+
+    let user;
+    try {
+        user = await authRequest('user', { accessToken });
+    } catch (error) {
+        if (error.status !== 401) throw error;
+        try {
+            const refreshed = await authRequest('token?grant_type=refresh_token', {
+                method: 'POST',
+                body: { refresh_token: refreshToken }
+            });
+            accessToken = refreshed.access_token;
+            refreshToken = refreshed.refresh_token;
+            setAuthCookies(response, refreshed, isSecureRequest(request));
+            user = refreshed.user;
+        } catch (refreshError) {
+            if (refreshError.status !== 400 && refreshError.status !== 401) throw refreshError;
+            clearAuthCookies(response, isSecureRequest(request));
+            return null;
+        }
+    }
+
+    if (!user?.id) {
+        clearAuthCookies(response, isSecureRequest(request));
+        return null;
+    }
+    const memberships = await supabaseRequest(
+        'facturapro_memberships',
+        `select=empresa_id,email,role&user_id=eq.${encodeURIComponent(user.id)}&limit=2`,
+        { accessToken }
+    );
+    if (!memberships.length) return null;
+    if (memberships.length !== 1) {
+        throw new Error('La cuenta está asociada a más de una empresa; falta seleccionar la empresa activa.');
+    }
+    const companies = await supabaseRequest(
+        'facturapro_companies',
+        `select=plan&id=eq.${encodeURIComponent(memberships[0].empresa_id)}&limit=1`,
+        { accessToken }
+    );
+    if (!companies.length) return null;
+    return {
+        accessToken,
+        refreshToken,
+        userId: user.id,
+        email: user.email,
+        companyId: memberships[0].empresa_id,
+        role: memberships[0].role,
+        plan: companies[0].plan
+    };
 }
 
 function isSecureRequest(request) {
@@ -540,11 +656,12 @@ function validateContract(input, client, existing = null) {
 
 async function supabaseRequest(table, query = '', options = {}) {
     const url = `${supabaseUrl}/rest/v1/${table}${query ? `?${query}` : ''}`;
+    const accessToken = options.accessToken;
     const response = await fetch(url, {
         method: options.method || 'GET',
         headers: {
-            apikey: supabaseServiceRoleKey,
-            Authorization: `Bearer ${supabaseServiceRoleKey}`,
+            apikey: accessToken ? supabaseAnonKey : supabaseServiceRoleKey,
+            Authorization: `Bearer ${accessToken || supabaseServiceRoleKey}`,
             'Content-Type': 'application/json',
             ...(options.prefer ? { Prefer: options.prefer } : {}),
             ...(options.range ? { Range: options.range, 'Range-Unit': 'items' } : {})
@@ -561,6 +678,100 @@ async function supabaseRequest(table, query = '', options = {}) {
     return text ? JSON.parse(text) : [];
 }
 
+function validateCompanyId(companyId) {
+    if (typeof companyId !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(companyId)) {
+        throw new Error('El identificador de empresa de la sesión no es válido.');
+    }
+    return companyId;
+}
+
+async function companyRequest(session, table, query = '', options = {}) {
+    const companyId = validateCompanyId(session.companyId);
+    const companyFilter = `empresa_id=eq.${encodeURIComponent(companyId)}`;
+    const scopedQuery = options.method === 'POST'
+        ? query
+        : query ? `${query}&${companyFilter}` : companyFilter;
+    const body = options.body;
+    const scopedBody = body === undefined ? undefined
+        : Array.isArray(body) ? body.map(row => ({ ...row, empresa_id: companyId }))
+            : { ...body, empresa_id: companyId };
+    return supabaseRequest(table, scopedQuery, {
+        ...options,
+        body: scopedBody,
+        ...(session.system ? {} : { accessToken: session.accessToken })
+    });
+}
+
+async function createSupabaseCompany(name, plan = 'basic') {
+    if (!['basic', 'professional', 'enterprise'].includes(plan)) {
+        const error = new Error('El plan de empresa no es válido.');
+        error.status = 400;
+        throw error;
+    }
+    const id = randomBytes(16).toString('hex');
+    await supabaseRequest('facturapro_companies', '', {
+        method: 'POST',
+        prefer: 'return=minimal',
+        body: { id, name, plan }
+    });
+    return id;
+}
+
+async function addCompanyMembership(userId, companyId, email, role = 'owner') {
+    await supabaseRequest('facturapro_memberships', 'on_conflict=user_id,empresa_id', {
+        method: 'POST',
+        prefer: 'resolution=ignore-duplicates,return=minimal',
+        body: { user_id: userId, empresa_id: companyId, email, role }
+    });
+}
+
+async function createSupabaseAuthUser(email, password) {
+    return authRequest('admin/users', {
+        method: 'POST',
+        admin: true,
+        body: { email, password, email_confirm: true }
+    });
+}
+
+async function deleteSupabaseAuthUser(userId) {
+    await authRequest(`admin/users/${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        admin: true
+    });
+}
+
+async function inviteSupabaseAuthUser(email) {
+    if (!supabaseAuthRedirectUrl) {
+        const error = new Error('Configura SUPABASE_AUTH_REDIRECT_URL con la URL permitida de la aplicación para enviar invitaciones.');
+        error.status = 503;
+        throw error;
+    }
+    const redirectUrl = new URL(supabaseAuthRedirectUrl);
+    if (redirectUrl.protocol !== 'https:' &&
+        !['localhost', '127.0.0.1', '::1'].includes(redirectUrl.hostname)) {
+        throw new Error('SUPABASE_AUTH_REDIRECT_URL debe usar HTTPS.');
+    }
+    return authRequest(`invite?redirect_to=${encodeURIComponent(redirectUrl.toString())}`, {
+        method: 'POST',
+        admin: true,
+        body: { email }
+    });
+}
+
+async function deleteCompany(companyId) {
+    await supabaseRequest('facturapro_companies', `id=eq.${encodeURIComponent(companyId)}`, {
+        method: 'DELETE',
+        prefer: 'return=minimal'
+    });
+}
+
+async function authenticateSupabaseUser(email, password) {
+    return authRequest('token?grant_type=password', {
+        method: 'POST',
+        body: { email, password }
+    });
+}
+
 async function getAdmin() {
     const rows = await supabaseRequest(
         'facturapro_admin',
@@ -569,8 +780,9 @@ async function getAdmin() {
     return rows[0] || null;
 }
 
-async function getIssuer() {
-    const rows = await supabaseRequest(
+async function getIssuer(session) {
+    const rows = await companyRequest(
+        session,
         'facturapro_settings',
         `select=value&key=eq.${encodeURIComponent('issuer')}&limit=1`
     );
@@ -591,18 +803,19 @@ async function getIssuer() {
     };
 }
 
-async function saveIssuer(issuer) {
-    await supabaseRequest('facturapro_settings', 'on_conflict=key', {
+async function saveIssuer(session, issuer) {
+    await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
         method: 'POST',
         prefer: 'resolution=merge-duplicates,return=minimal',
         body: { key: 'issuer', value: issuer }
     });
 }
 
-async function getSettingsRowsByPrefix(prefix) {
+async function getSettingsRowsByPrefix(prefix, session) {
     const rows = [];
     for (let offset = 0; ; offset += 1000) {
-        const page = await supabaseRequest(
+        const page = await companyRequest(
+            session,
             'facturapro_settings',
             `select=key,value&key=like.${encodeURIComponent(`${prefix}%`)}&limit=1000&offset=${offset}`
         );
@@ -611,13 +824,13 @@ async function getSettingsRowsByPrefix(prefix) {
     }
 }
 
-async function getClients() {
-    const rows = await getSettingsRowsByPrefix('client:');
+async function getClients(session) {
+    const rows = await getSettingsRowsByPrefix('client:', session);
     return validateClients(rows.map(row => ({ ...row.value, id: row.key.slice('client:'.length) })));
 }
 
-async function saveClient(client) {
-    await supabaseRequest('facturapro_settings', 'on_conflict=key', {
+async function saveClient(session, client) {
+    await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
         method: 'POST',
         prefer: 'resolution=merge-duplicates,return=minimal',
         body: {
@@ -634,8 +847,9 @@ async function saveClient(client) {
     });
 }
 
-async function deleteClient(id) {
-    const rows = await supabaseRequest(
+async function deleteClient(session, id) {
+    const rows = await companyRequest(
+        session,
         'facturapro_settings',
         `key=eq.${encodeURIComponent(`client:${id}`)}&select=key`,
         { method: 'DELETE', prefer: 'return=representation' }
@@ -660,41 +874,42 @@ function ensureClientCapacity(clients, clientId) {
     }
 }
 
-async function updateClient(client) {
+async function updateClient(session, client) {
     const id = validateClientId(client.id);
-    const existing = await getClients();
+    const existing = await getClients(session);
     ensureClientCapacity(existing, id);
-    await saveClient(client);
+    await saveClient(session, client);
     return client;
 }
 
-async function removeClient(id) {
+async function removeClient(session, id) {
     const validId = validateClientId(id);
-    if (!await deleteClient(validId)) return false;
+    if (!await deleteClient(session, validId)) return false;
     return true;
 }
 
-async function getContract(id) {
+async function getContract(session, id) {
     const validId = validateContractId(id);
-    const rows = await supabaseRequest(
+    const rows = await companyRequest(
+        session,
         'facturapro_settings',
         `select=key,value&key=eq.${encodeURIComponent(`contract:${validId}`)}&limit=1`
     );
     return rows[0]?.value || null;
 }
 
-async function saveContract(contract) {
+async function saveContract(session, contract) {
     const { id, ...value } = contract;
-    await supabaseRequest('facturapro_settings', 'on_conflict=key', {
+    await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
         method: 'POST',
         prefer: 'resolution=merge-duplicates,return=minimal',
         body: { key: `contract:${id}`, value }
     });
 }
 
-async function getContractPayments(contractId = null) {
+async function getContractPayments(session, contractId = null) {
     const prefix = contractId === null ? 'contract-payment:' : `contract-payment:${validateContractId(contractId)}:`;
-    const rows = await getSettingsRowsByPrefix(prefix);
+    const rows = await getSettingsRowsByPrefix(prefix, session);
     return rows.map(row => {
         const match = row.key.match(/^contract-payment:([a-zA-Z0-9_-]{1,100}):(\d{4}-(0[1-9]|1[0-2]))$/);
         const value = row.value;
@@ -707,9 +922,9 @@ async function getContractPayments(contractId = null) {
     });
 }
 
-async function getContractCharges(contractId = null) {
+async function getContractCharges(session, contractId = null) {
     const prefix = contractId === null ? 'contract-charge:' : `contract-charge:${validateContractId(contractId)}:`;
-    const rows = await getSettingsRowsByPrefix(prefix);
+    const rows = await getSettingsRowsByPrefix(prefix, session);
     return rows.map(row => {
         const match = row.key.match(/^contract-charge:([a-zA-Z0-9_-]{1,100}):(\d{4}-\d{2}-\d{2})$/);
         const value = row.value;
@@ -732,9 +947,9 @@ async function getContractCharges(contractId = null) {
     });
 }
 
-async function saveContractCharge(contractId, dueDate, amount, paidAt = '') {
+async function saveContractCharge(session, contractId, dueDate, amount, paidAt = '') {
     const id = validateContractId(contractId);
-    await supabaseRequest('facturapro_settings', 'on_conflict=key', {
+    await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
         method: 'POST',
         prefer: 'resolution=merge-duplicates,return=minimal',
         body: {
@@ -744,28 +959,31 @@ async function saveContractCharge(contractId, dueDate, amount, paidAt = '') {
     });
 }
 
-async function deleteContractPayments(contractId) {
+async function deleteContractPayments(session, contractId) {
     const id = validateContractId(contractId);
-    await supabaseRequest(
+    await companyRequest(
+        session,
         'facturapro_settings',
         `key=like.${encodeURIComponent(`contract-payment:${id}:%`)}&select=key`,
         { method: 'DELETE', prefer: 'return=representation' }
     );
 }
 
-async function deleteContractCharges(contractId) {
+async function deleteContractCharges(session, contractId) {
     const id = validateContractId(contractId);
-    await supabaseRequest(
+    await companyRequest(
+        session,
         'facturapro_settings',
         `key=like.${encodeURIComponent(`contract-charge:${id}:%`)}&select=key`,
         { method: 'DELETE', prefer: 'return=representation' }
     );
 }
 
-async function deleteContract(id) {
+async function deleteContract(session, id) {
     const validId = validateContractId(id);
-    await Promise.all([deleteContractPayments(validId), deleteContractCharges(validId)]);
-    const rows = await supabaseRequest(
+    await Promise.all([deleteContractPayments(session, validId), deleteContractCharges(session, validId)]);
+    const rows = await companyRequest(
+        session,
         'facturapro_settings',
         `key=eq.${encodeURIComponent(`contract:${validId}`)}&select=key`,
         { method: 'DELETE', prefer: 'return=representation' }
@@ -1372,7 +1590,7 @@ async function sendInvoiceEmail(invoice, issuer) {
     return response.json();
 }
 
-async function sendInvoiceWithStatus(invoice, issuer) {
+async function sendInvoiceWithStatus(invoice, issuer, session) {
     const lastAttemptAt = new Date().toISOString();
     const pendingInvoice = {
         ...invoice,
@@ -1382,7 +1600,7 @@ async function sendInvoiceWithStatus(invoice, issuer) {
         },
         updatedAt: lastAttemptAt
     };
-    await saveInvoice(pendingInvoice);
+    await saveInvoice(session, pendingInvoice);
     try {
         const response = await sendInvoiceEmail(pendingInvoice, issuer);
         const sentAt = new Date().toISOString();
@@ -1399,7 +1617,7 @@ async function sendInvoiceWithStatus(invoice, issuer) {
             },
             updatedAt: sentAt
         };
-        await saveInvoice(sentInvoice);
+        await saveInvoice(session, sentInvoice);
         return sentInvoice;
     } catch (error) {
         const failedAt = new Date().toISOString();
@@ -1416,7 +1634,7 @@ async function sendInvoiceWithStatus(invoice, issuer) {
             },
             updatedAt: failedAt
         };
-        await saveInvoice(failedInvoice);
+        await saveInvoice(session, failedInvoice);
         throw error;
     }
 }
@@ -1424,12 +1642,62 @@ async function sendInvoiceWithStatus(invoice, issuer) {
 function getAutomaticInvoiceIdentity(contractId, dueDate) {
     const digest = createHash('sha256').update(`${contractId}:${dueDate}`).digest('hex');
     return {
-        id: `contract_invoice_${digest.slice(0, 40)}`,
-        number: `FAC-REC-${dueDate.replaceAll('-', '')}-${digest.slice(0, 8).toUpperCase()}`
+        id: `contract_invoice_${digest.slice(0, 40)}`
     };
 }
 
-function createContractInvoice(contract, charge, date, catalogClient) {
+function getClientInitials(clientName) {
+    const ignoredWords = new Set([
+        'A', 'AL', 'AND', 'COMPANY', 'CORP', 'CORPORATION', 'DE', 'DEL', 'EL',
+        'INC', 'LA', 'LAS', 'LIMITED', 'LLC', 'LOS', 'LTD', 'OF', 'SA', 'S',
+        'SAS', 'SRL', 'THE', 'Y'
+    ]);
+    const words = String(clientName || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toUpperCase()
+        .match(/[A-Z0-9]+/g) || [];
+    const initials = words.filter(word => !ignoredWords.has(word)).map(word => word[0]).join('');
+    return initials.slice(0, 12) || 'CLI';
+}
+
+async function getNextContractInvoiceNumber(session, invoices, clientName) {
+    const lastNumber = invoices.reduce((max, invoice) => {
+        const match = String(invoice.number || '').match(/^C-FAC-(\d+)-/i);
+        return match ? Math.max(max, Number(match[1])) : max;
+    }, -1);
+    const counterKey = 'contract-invoice-sequence';
+    const rows = await companyRequest(
+        session,
+        'facturapro_settings',
+        `select=value&key=eq.${encodeURIComponent(counterKey)}&limit=1`
+    );
+    const storedNextNumber = Number(rows[0]?.value);
+    const sequence = Math.max(
+        lastNumber + 1,
+        Number.isSafeInteger(storedNextNumber) && storedNextNumber >= 0 ? storedNextNumber : 0
+    );
+    await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        body: { key: counterKey, value: sequence + 1 }
+    });
+    return `C-FAC-${String(sequence).padStart(4, '0')}-${getClientInitials(clientName)}`;
+}
+
+async function ensureContractInvoiceNumber(session, invoice) {
+    if (/^C-FAC-\d+-[A-Z0-9]+$/i.test(invoice.number)) return invoice;
+    const number = await getNextContractInvoiceNumber(
+        session,
+        await listInvoices(session),
+        invoice.client?.name
+    );
+    const updatedInvoice = { ...invoice, number, updatedAt: new Date().toISOString() };
+    await saveInvoice(session, updatedInvoice);
+    return updatedInvoice;
+}
+
+async function createContractInvoice(contract, charge, date, catalogClient, invoices, session) {
     const amount = Number(charge.amount ?? contract.defaultChargeAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
         const error = new Error('El período no tiene un monto válido configurado.');
@@ -1437,17 +1705,18 @@ function createContractInvoice(contract, charge, date, catalogClient) {
         throw error;
     }
     const identity = getAutomaticInvoiceIdentity(contract.id, charge.dueDate);
+    const clientName = catalogClient?.name || contract.clientName;
     return {
         ...validateInvoice({
             id: identity.id,
-            number: identity.number,
+            number: await getNextContractInvoiceNumber(session, invoices, clientName),
             status: charge.paidAt ? 'Pagada' : 'Pendiente',
             date,
             dueDate: charge.dueDate,
             title: contract.invoiceTitle || 'Factura de contrato',
             paymentTerms: `Contrato recurrente · cada ${contract.billingIntervalDays} días`,
             client: {
-                name: catalogClient?.name || contract.clientName,
+                name: clientName,
                 ruc: catalogClient?.ruc || contract.clientRuc || '',
                 dv: catalogClient?.dv || contract.clientDv || '',
                 phone: catalogClient?.phone || contract.clientPhone || '',
@@ -1473,12 +1742,13 @@ function createContractInvoice(contract, charge, date, catalogClient) {
     };
 }
 
-async function executeContractInvoiceAutomation(today) {
+async function executeContractInvoiceAutomationForCompany(today, companyId) {
+    const session = { companyId, system: true };
     const [contracts, invoices, clients, issuer] = await Promise.all([
-        listContracts(),
-        listInvoices(),
-        getClients(),
-        getIssuer()
+        listContracts(session),
+        listInvoices(session),
+        getClients(session),
+        getIssuer(session)
     ]);
     const invoiceById = new Map(invoices.map(invoice => [invoice.id, invoice]));
     const result = { created: 0, emailed: 0, failed: [] };
@@ -1505,18 +1775,29 @@ async function executeContractInvoiceAutomation(today) {
                 let invoice = invoiceById.get(identity.id);
                 if (!invoice) {
                     const catalogClient = clients.find(client => client.id === contract.clientId);
-                    invoice = createContractInvoice(contract, charge, today, catalogClient);
-                    await saveInvoice(invoice);
+                    invoice = await createContractInvoice(
+                        contract,
+                        charge,
+                        today,
+                        catalogClient,
+                        [...invoiceById.values()],
+                        session
+                    );
+                    await saveInvoice(session, invoice);
                     invoiceById.set(invoice.id, invoice);
                     result.created++;
                 } else if (invoice.automaticContract?.contractId !== contract.id ||
                     invoice.automaticContract?.dueDate !== charge.dueDate) {
                     throw new Error('El identificador de factura automática está asociado a otro origen.');
                 }
+                if (invoice.automaticContract.email.status !== 'sent') {
+                    invoice = await ensureContractInvoiceNumber(session, invoice);
+                    invoiceById.set(invoice.id, invoice);
+                }
 
                 if (!contract.sendInvoiceEmail) continue;
                 if (invoice.automaticContract.email.status === 'sent') continue;
-                const sentInvoice = await sendInvoiceWithStatus(invoice, issuer);
+                const sentInvoice = await sendInvoiceWithStatus(invoice, issuer, session);
                 invoiceById.set(invoice.id, sentInvoice);
                 result.emailed++;
             } catch (error) {
@@ -1533,6 +1814,24 @@ async function executeContractInvoiceAutomation(today) {
     return result;
 }
 
+async function executeContractInvoiceAutomation(today) {
+    const companies = await supabaseRequest('facturapro_companies', 'select=id');
+    const total = { created: 0, emailed: 0, failed: [] };
+    for (const company of companies) {
+        try {
+            const result = await executeContractInvoiceAutomationForCompany(today, company.id);
+            total.created += result.created;
+            total.emailed += result.emailed;
+            total.failed.push(...result.failed.map(failure => ({ ...failure, companyId: company.id })));
+        } catch (error) {
+            const failure = { companyId: company.id, message: error.message.slice(0, 300) };
+            total.failed.push(failure);
+            console.error('Automatic contract invoice company failed:', failure);
+        }
+    }
+    return total;
+}
+
 async function processContractInvoiceAutomation(today = getCurrentPanamaDate()) {
     if (contractAutomationRun) return contractAutomationRun;
     contractAutomationRun = executeContractInvoiceAutomation(today);
@@ -1543,10 +1842,10 @@ async function processContractInvoiceAutomation(today = getCurrentPanamaDate()) 
     }
 }
 
-async function getContractDetails(contract) {
+async function getContractDetails(session, contract) {
     const [payments, charges] = await Promise.all([
-        getContractPayments(contract.id),
-        getContractCharges(contract.id)
+        getContractPayments(session, contract.id),
+        getContractCharges(session, contract.id)
     ]);
     return {
         ...contract,
@@ -1564,11 +1863,11 @@ async function getContractDetails(contract) {
     };
 }
 
-async function listContracts() {
+async function listContracts(session) {
     const [contractRows, payments, charges] = await Promise.all([
-        getSettingsRowsByPrefix('contract:'),
-        getContractPayments(),
-        getContractCharges()
+        getSettingsRowsByPrefix('contract:', session),
+        getContractPayments(session),
+        getContractCharges(session)
     ]);
     const paymentsByContract = new Map();
     for (const payment of payments) {
@@ -1607,10 +1906,11 @@ async function listContracts() {
     }).sort((a, b) => a.clientName.localeCompare(b.clientName, 'es'));
 }
 
-async function listInvoices() {
+async function listInvoices(session) {
     const invoices = [];
     for (let offset = 0; ; offset += 1000) {
-        const rows = await supabaseRequest(
+        const rows = await companyRequest(
+            session,
             'facturapro_invoices',
             `select=payload&order=updated_at.desc&limit=1000&offset=${offset}`
         );
@@ -1619,16 +1919,17 @@ async function listInvoices() {
     }
 }
 
-async function getInvoice(id) {
-    const rows = await supabaseRequest(
+async function getInvoice(session, id) {
+    const rows = await companyRequest(
+        session,
         'facturapro_invoices',
         `select=payload&id=eq.${encodeURIComponent(id)}&limit=1`
     );
     return rows[0]?.payload || null;
 }
 
-async function saveInvoice(invoice) {
-    await supabaseRequest('facturapro_invoices', 'on_conflict=id', {
+async function saveInvoice(session, invoice) {
+    await companyRequest(session, 'facturapro_invoices', 'on_conflict=empresa_id,id', {
         method: 'POST',
         prefer: 'resolution=merge-duplicates,return=minimal',
         body: {
@@ -1640,9 +1941,9 @@ async function saveInvoice(invoice) {
     });
 }
 
-async function saveInvoices(invoices) {
+async function saveInvoices(session, invoices) {
     if (!invoices.length) return;
-    await supabaseRequest('facturapro_invoices', 'on_conflict=id', {
+    await companyRequest(session, 'facturapro_invoices', 'on_conflict=empresa_id,id', {
         method: 'POST',
         prefer: 'resolution=ignore-duplicates,return=minimal',
         body: invoices.map(invoice => ({
@@ -1654,8 +1955,9 @@ async function saveInvoices(invoices) {
     });
 }
 
-async function deleteInvoice(id) {
-    const rows = await supabaseRequest(
+async function deleteInvoice(session, id) {
+    const rows = await companyRequest(
+        session,
         'facturapro_invoices',
         `id=eq.${encodeURIComponent(id)}&select=id`,
         { method: 'DELETE', prefer: 'return=representation' }
@@ -1725,21 +2027,32 @@ async function handleApi(request, response, url) {
     const method = request.method;
     const path = url.pathname;
     if (method === 'GET' && path === '/api/auth/status') {
-        const [admin, session] = await Promise.all([getAdmin(), getSession(request)]);
+        const [admin, session, companies, legacyCompany, legacyOwners] = await Promise.all([
+            getAdmin(),
+            getSupabaseSession(request, response),
+            supabaseRequest('facturapro_companies', 'select=id&limit=2'),
+            supabaseRequest('facturapro_companies', 'select=id&id=eq.legacy-company&limit=1'),
+            supabaseRequest(
+                'facturapro_memberships',
+                `select=user_id&empresa_id=eq.${encodeURIComponent('legacy-company')}&role=eq.owner&limit=1`
+            )
+        ]);
         return jsonResponse(response, 200, {
-            setupRequired: !admin,
+            setupRequired: !admin && !companies.length,
+            migrationRequired: Boolean(
+                admin && legacyCompany.length && !legacyOwners.length && !session
+            ),
             authenticated: Boolean(session)
         });
     }
-    if ((method === 'POST' && (path === '/api/auth/setup' || path === '/api/auth/login')) ||
+    if ((method === 'POST' && ['/api/auth/setup', '/api/auth/migrate', '/api/auth/login'].includes(path)) ||
         (method === 'POST' && path === '/api/auth/logout') ||
         (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && path.startsWith('/api/'))) {
         checkOrigin(request);
     }
     if (method === 'POST' && path === '/api/auth/setup') {
-        if (await getAdmin()) {
-            return jsonResponse(response, 409, { error: 'La cuenta administradora ya fue configurada.' });
-        }
+        const companies = await supabaseRequest('facturapro_companies', 'select=id&limit=1');
+        if (companies.length) return jsonResponse(response, 409, { error: 'La configuración inicial ya fue completada.' });
         const body = await readJson(request);
         const providedToken = typeof body.setupToken === 'string' ? Buffer.from(body.setupToken) : Buffer.alloc(0);
         const expectedToken = Buffer.from(setupToken);
@@ -1748,51 +2061,141 @@ async function handleApi(request, response, url) {
         if (!tokenValid) {
             return jsonResponse(response, 403, { error: 'El código de configuración es incorrecto o expiró. Reinicia el servidor para obtener otro.' });
         }
-        const username = typeof body.username === 'string' ? body.username.trim() : '';
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
         const password = typeof body.password === 'string' ? body.password : '';
-        if (username.length < 3 || username.length > 60 || !/^[a-zA-Z0-9._@+-]+$/.test(username)) {
-            return jsonResponse(response, 400, { error: 'El usuario debe tener entre 3 y 60 caracteres alfanuméricos.' });
+        if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return jsonResponse(response, 400, { error: 'Ingresa un correo electrónico válido.' });
+        }
+        if (companyName.length < 2 || companyName.length > 200) {
+            return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
         }
         if (password.length < 12 || password.length > 128) {
             return jsonResponse(response, 400, { error: 'La contraseña debe tener entre 12 y 128 caracteres.' });
         }
-        const salt = randomBytes(16).toString('hex');
-        const hash = await scrypt(password, salt, 64);
-        await supabaseRequest('facturapro_admin', '', {
-            method: 'POST',
-            prefer: 'return=minimal',
-            body: { id: true, username, salt, password_hash: hash.toString('hex') }
-        });
+        let authUser;
+        let companyId;
+        try {
+            authUser = await createSupabaseAuthUser(email, password);
+            companyId = await createSupabaseCompany(companyName);
+            await addCompanyMembership(authUser.id, companyId, email);
+        } catch (error) {
+            if (authUser?.id) await deleteSupabaseAuthUser(authUser.id);
+            throw error;
+        }
         setupTokenUsed = true;
-        await issueSession(request, response);
+        const auth = await authenticateSupabaseUser(email, password);
+        setAuthCookies(response, auth, isSecureRequest(request));
         return jsonResponse(response, 201, { authenticated: true });
     }
-    if (method === 'POST' && path === '/api/auth/login') {
+    if (method === 'POST' && path === '/api/auth/migrate') {
         const body = await readJson(request);
         const username = typeof body.username === 'string' ? body.username.trim() : '';
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
         const password = typeof body.password === 'string' ? body.password : '';
         const attemptKey = getLoginAttemptKey(username);
         await checkLoginRate(attemptKey);
         const admin = await getAdmin();
-        if (!admin) return jsonResponse(response, 409, { error: 'Primero debes configurar la cuenta administradora.' });
+        if (!admin) return jsonResponse(response, 409, { error: 'No se encontró una cuenta anterior para migrar.' });
         const candidate = await scrypt(password, admin.salt, 64);
         const expected = Buffer.from(admin.password_hash, 'hex');
-        const valid = username.toLowerCase() === admin.username.toLowerCase() &&
-            candidate.length === expected.length && timingSafeEqual(candidate, expected);
-        if (!valid) {
+        if (username.toLowerCase() !== admin.username.toLowerCase() ||
+            candidate.length !== expected.length || !timingSafeEqual(candidate, expected)) {
             await recordLoginFailure(attemptKey);
-            return jsonResponse(response, 401, { error: 'Usuario o contraseña incorrectos.' });
+            return jsonResponse(response, 401, { error: 'Usuario o contraseña anteriores incorrectos.' });
+        }
+        if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            return jsonResponse(response, 400, { error: 'Ingresa un correo electrónico válido para Supabase Auth.' });
+        }
+        if (companyName.length < 2 || companyName.length > 200) {
+            return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
+        }
+        let authUser;
+        try {
+            authUser = await createSupabaseAuthUser(email, password);
+            const companyRows = await supabaseRequest(
+                'facturapro_companies',
+                `select=id&id=eq.${encodeURIComponent('legacy-company')}&limit=1`
+            );
+            if (!companyRows.length) throw new Error('No se encontró la empresa con los datos actuales para migrar.');
+            await supabaseRequest('facturapro_companies', `id=eq.${encodeURIComponent('legacy-company')}`, {
+                method: 'PATCH',
+                prefer: 'return=minimal',
+                body: { name: companyName }
+            });
+            await addCompanyMembership(authUser.id, 'legacy-company', email);
+        } catch (error) {
+            if (authUser?.id) await deleteSupabaseAuthUser(authUser.id);
+            throw error;
         }
         await clearLoginFailures(attemptKey);
-        await issueSession(request, response);
+        const auth = await authenticateSupabaseUser(email, password);
+        setAuthCookies(response, auth, isSecureRequest(request));
+        return jsonResponse(response, 200, { authenticated: true, migrated: true });
+    }
+    if (method === 'POST' && path === '/api/auth/login') {
+        const body = await readJson(request);
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        const password = typeof body.password === 'string' ? body.password : '';
+        const attemptKey = getLoginAttemptKey(email);
+        await checkLoginRate(attemptKey);
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            await recordLoginFailure(attemptKey);
+            return jsonResponse(response, 401, { error: 'Correo o contraseña incorrectos.' });
+        }
+        let auth;
+        try {
+            auth = await authenticateSupabaseUser(email, password);
+        } catch (error) {
+            if (error.status === 400 || error.status === 401) {
+                await recordLoginFailure(attemptKey);
+                return jsonResponse(response, 401, { error: 'Correo o contraseña incorrectos.' });
+            }
+            throw error;
+        }
+        const memberships = await supabaseRequest(
+            'facturapro_memberships',
+            `select=empresa_id&user_id=eq.${encodeURIComponent(auth.user.id)}&limit=1`,
+            { accessToken: auth.access_token }
+        );
+        if (!memberships.length) {
+            await authRequest('logout', { method: 'POST', accessToken: auth.access_token }).catch(() => {});
+            return jsonResponse(response, 403, { error: 'La cuenta todavía no está asignada a una empresa.' });
+        }
+        if (memberships.length > 1) {
+            return jsonResponse(response, 403, { error: 'La cuenta tiene varias empresas asignadas y requiere selección de empresa.' });
+        }
+        await clearLoginFailures(attemptKey);
+        setAuthCookies(response, auth, isSecureRequest(request));
         return jsonResponse(response, 200, { authenticated: true });
     }
     if (method === 'POST' && path === '/api/auth/logout') {
-        const session = await getSession(request);
-        if (session) await deleteSession(session.tokenHash);
-        return jsonResponse(response, 200, { authenticated: false }, {
-            'Set-Cookie': sessionCookie('', 0, isSecureRequest(request))
-        });
+        const session = await getSupabaseSession(request, response);
+        if (session) {
+            await authRequest('logout', { method: 'POST', accessToken: session.accessToken }).catch(() => {});
+        }
+        clearAuthCookies(response, isSecureRequest(request));
+        return jsonResponse(response, 200, { authenticated: false });
+    }
+    if (method === 'POST' && path === '/api/auth/exchange') {
+        const body = await readJson(request);
+        if (typeof body.accessToken !== 'string' || typeof body.refreshToken !== 'string') {
+            return jsonResponse(response, 400, { error: 'El enlace de invitación no contiene una sesión válida.' });
+        }
+        const user = await authRequest('user', { accessToken: body.accessToken });
+        const memberships = await supabaseRequest(
+            'facturapro_memberships',
+            `select=empresa_id&user_id=eq.${encodeURIComponent(user.id)}&limit=1`,
+            { accessToken: body.accessToken }
+        );
+        if (!memberships.length) return jsonResponse(response, 403, { error: 'La cuenta todavía no está asignada a una empresa.' });
+        setAuthCookies(response, {
+            access_token: body.accessToken,
+            refresh_token: body.refreshToken,
+            expires_in: Number(body.expiresIn) || 3600
+        }, isSecureRequest(request));
+        return jsonResponse(response, 200, { authenticated: true });
     }
     if (method === 'GET' && path === '/api/cron/contracts') {
         const authorization = request.headers.authorization || '';
@@ -1807,59 +2210,161 @@ async function handleApi(request, response, url) {
         const result = await processContractInvoiceAutomation();
         return jsonResponse(response, result.failed.length ? 500 : 200, result);
     }
+    if (method === 'GET' && path === '/api/cron/backup') {
+        const authorization = request.headers.authorization || '';
+        const providedSecret = authorization.startsWith('Bearer ')
+            ? Buffer.from(authorization.slice('Bearer '.length))
+            : Buffer.alloc(0);
+        const expectedSecret = Buffer.from(cronSecret);
+        const secretValid = cronSecret.length >= 32 &&
+            providedSecret.length === expectedSecret.length &&
+            timingSafeEqual(providedSecret, expectedSecret);
+        if (!secretValid) return jsonResponse(response, 401, { error: 'Autorización de tarea programada inválida.' });
+        const backup = await createDailyBackup();
+        return jsonResponse(response, 200, { backup });
+    }
+    if (method === 'POST' && path === '/api/provision/companies') {
+        if (provisioningToken.length < 32) {
+            return jsonResponse(response, 503, { error: 'Configura FACTURAPRO_PROVISIONING_TOKEN antes de crear empresas.' });
+        }
+        const authorization = request.headers.authorization || '';
+        const providedToken = authorization.startsWith('Bearer ')
+            ? Buffer.from(authorization.slice('Bearer '.length))
+            : Buffer.alloc(0);
+        const expectedToken = Buffer.from(provisioningToken);
+        if (providedToken.length !== expectedToken.length || !timingSafeEqual(providedToken, expectedToken)) {
+            return jsonResponse(response, 401, { error: 'Autorización de aprovisionamiento inválida.' });
+        }
+        const body = await readJson(request);
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        const companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
+        const plan = body.plan ?? 'basic';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+            return jsonResponse(response, 400, { error: 'Ingresa un correo electrónico válido para el propietario.' });
+        }
+        if (companyName.length < 2 || companyName.length > 200) {
+            return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
+        }
+        const companyId = await createSupabaseCompany(companyName, plan);
+        let invitedUser;
+        try {
+            const inviteResult = await inviteSupabaseAuthUser(email);
+            invitedUser = inviteResult.user || inviteResult;
+            if (!invitedUser?.id) throw new Error('Supabase Auth no devolvió el identificador del usuario invitado.');
+            await addCompanyMembership(invitedUser.id, companyId, email, 'owner');
+        } catch (error) {
+            if (invitedUser?.id) await deleteSupabaseAuthUser(invitedUser.id);
+            await deleteCompany(companyId);
+            throw error;
+        }
+        return jsonResponse(response, 201, { company: { id: companyId, name: companyName, plan }, ownerEmail: email });
+    }
 
-    const session = await getSession(request);
+    const session = await getSupabaseSession(request, response);
     if (!session) return jsonResponse(response, 401, { error: 'Inicia sesión para continuar.' });
 
+    if (method === 'PUT' && path === '/api/auth/password') {
+        const body = await readJson(request);
+        const password = typeof body.password === 'string' ? body.password : '';
+        if (password.length < 12 || password.length > 128) {
+            return jsonResponse(response, 400, { error: 'La contraseña debe tener entre 12 y 128 caracteres.' });
+        }
+        await authRequest('user', {
+            method: 'PUT',
+            accessToken: session.accessToken,
+            body: { password }
+        });
+        return jsonResponse(response, 200, { updated: true });
+    }
+    if (method === 'GET' && path === '/api/team/members') {
+        if (!['owner', 'admin'].includes(session.role)) {
+            return jsonResponse(response, 403, { error: 'Solo el propietario o un administrador puede consultar el equipo.' });
+        }
+        const members = await supabaseRequest(
+            'facturapro_memberships',
+            `select=email,role,created_at&empresa_id=eq.${encodeURIComponent(session.companyId)}&order=created_at.asc`,
+            { accessToken: session.accessToken }
+        );
+        return jsonResponse(response, 200, { members });
+    }
+    if (method === 'POST' && path === '/api/team/invitations') {
+        if (!['owner', 'admin'].includes(session.role)) {
+            return jsonResponse(response, 403, { error: 'Solo el propietario o un administrador puede invitar usuarios.' });
+        }
+        const body = await readJson(request);
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+            return jsonResponse(response, 400, { error: 'Ingresa un correo electrónico válido.' });
+        }
+        const memberships = await supabaseRequest(
+            'facturapro_memberships',
+            `select=user_id&empresa_id=eq.${encodeURIComponent(session.companyId)}`,
+            { accessToken: session.accessToken }
+        );
+        const userLimit = session.plan === 'basic' ? 3 : session.plan === 'professional' ? 10 : Infinity;
+        if (memberships.length >= userLimit) {
+            return jsonResponse(response, 409, { error: 'El plan de esta empresa alcanzó su límite de usuarios.' });
+        }
+        const inviteResult = await inviteSupabaseAuthUser(email);
+        const invitedUser = inviteResult.user || inviteResult;
+        if (!invitedUser?.id) throw new Error('Supabase Auth no devolvió el identificador del usuario invitado.');
+        await addCompanyMembership(invitedUser.id, session.companyId, email, 'member');
+        return jsonResponse(response, 201, { invitation: { email, role: 'member' } });
+    }
     if (method === 'GET' && path === '/api/bootstrap') {
-        const [issuer, invoices] = await Promise.all([getIssuer(), listInvoices()]);
-        return jsonResponse(response, 200, { issuer, invoices, resendConfigured });
+        const [issuer, invoices] = await Promise.all([getIssuer(session), listInvoices(session)]);
+        return jsonResponse(response, 200, {
+            issuer,
+            invoices,
+            resendConfigured,
+            company: { id: session.companyId, plan: session.plan, role: session.role }
+        });
     }
     if (method === 'GET' && path === '/api/clients') {
-        return jsonResponse(response, 200, { clients: await getClients() });
+        return jsonResponse(response, 200, { clients: await getClients(session) });
     }
     if (method === 'PUT' && path === '/api/clients') {
         const body = await readJson(request);
         const client = validateClients([body.client])[0];
-        await updateClient(client);
+        await updateClient(session, client);
         return jsonResponse(response, 200, { client });
     }
     const clientRoute = path.match(/^\/api\/clients\/([^/]+)$/);
     if (clientRoute && method === 'DELETE') {
         const id = decodeURIComponent(clientRoute[1]);
-        if (!await removeClient(id)) return jsonResponse(response, 404, { error: 'No se encontró el cliente.' });
+        if (!await removeClient(session, id)) return jsonResponse(response, 404, { error: 'No se encontró el cliente.' });
         return jsonResponse(response, 200, { deleted: true });
     }
     if (method === 'GET' && path === '/api/contracts') {
-        return jsonResponse(response, 200, { contracts: await listContracts() });
+        return jsonResponse(response, 200, { contracts: await listContracts(session) });
     }
     if (method === 'PUT' && path === '/api/contracts') {
         const input = await readJson(request);
         if (!input || typeof input !== 'object' || Array.isArray(input)) {
             return jsonResponse(response, 400, { error: 'Los datos del contrato no son válidos.' });
         }
-        const existing = input.id ? await getContract(validateContractId(input.id)) : null;
+        const existing = input.id ? await getContract(session, validateContractId(input.id)) : null;
         if (input.id && !existing) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         const clientId = validateClientId(input.clientId);
-        const clients = await getClients();
+        const clients = await getClients(session);
         const client = clients.find(item => item.id === clientId) || null;
         const contract = validateContract(input, client, existing);
-        await saveContract(contract);
+        await saveContract(session, contract);
         return jsonResponse(response, existing ? 200 : 201, {
-            contract: await getContractDetails(contract)
+            contract: await getContractDetails(session, contract)
         });
     }
     const contractInvoiceRoute = path.match(/^\/api\/contracts\/([^/]+)\/invoices$/);
     if (method === 'POST' && contractInvoiceRoute) {
         const id = validateContractId(decodeURIComponent(contractInvoiceRoute[1]));
-        const savedContract = await getContract(id);
+        const savedContract = await getContract(session, id);
         if (!savedContract) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         const contract = { ...savedContract, id };
         if (!contract.collectionStartedAt) {
             return jsonResponse(response, 409, { error: 'Primero debes empezar a cobrar este contrato.' });
         }
 
-        const charges = await getContractCharges(id);
+        const charges = await getContractCharges(session, id);
         const dueDate = getNextChargeDueDate(contract, charges);
         if (!dueDate) {
             return jsonResponse(response, 409, { error: 'El contrato no tiene otro período de cobro vigente.' });
@@ -1870,13 +2375,20 @@ async function handleApi(request, response, url) {
             paidAt: ''
         };
         const identity = getAutomaticInvoiceIdentity(id, dueDate);
-        let invoice = await getInvoice(identity.id);
+        let invoice = await getInvoice(session, identity.id);
         let created = false;
         if (!invoice) {
-            const clients = await getClients();
+            const clients = await getClients(session);
             const catalogClient = clients.find(client => client.id === contract.clientId);
-            invoice = createContractInvoice(contract, charge, getCurrentPanamaDate(), catalogClient);
-            await saveInvoice(invoice);
+            invoice = await createContractInvoice(
+                contract,
+                charge,
+                getCurrentPanamaDate(),
+                catalogClient,
+                await listInvoices(session),
+                session
+            );
+            await saveInvoice(session, invoice);
             created = true;
         } else if (invoice.automaticContract?.contractId !== id ||
             invoice.automaticContract?.dueDate !== dueDate ||
@@ -1887,11 +2399,12 @@ async function handleApi(request, response, url) {
         if (invoice.automaticContract.email.status === 'sent') {
             return jsonResponse(response, 200, { invoice, created, emailed: false, alreadySent: true });
         }
+        invoice = await ensureContractInvoiceNumber(session, invoice);
         try {
-            const sentInvoice = await sendInvoiceWithStatus(invoice, await getIssuer());
+            const sentInvoice = await sendInvoiceWithStatus(invoice, await getIssuer(session), session);
             return jsonResponse(response, 200, { invoice: sentInvoice, created, emailed: true });
         } catch (error) {
-            const failedInvoice = await getInvoice(invoice.id);
+            const failedInvoice = await getInvoice(session, invoice.id);
             return jsonResponse(response, error.status || 502, {
                 error: error.message,
                 invoice: failedInvoice,
@@ -1902,7 +2415,7 @@ async function handleApi(request, response, url) {
     const startCollectionRoute = path.match(/^\/api\/contracts\/([^/]+)\/collection\/start$/);
     if (startCollectionRoute && method === 'POST') {
         const id = validateContractId(decodeURIComponent(startCollectionRoute[1]));
-        const contract = await getContract(id);
+        const contract = await getContract(session, id);
         if (!contract) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         if (contract.collectionStartedAt) {
             return jsonResponse(response, 409, { error: 'El cobro de este contrato ya está iniciado.' });
@@ -1925,8 +2438,8 @@ async function handleApi(request, response, url) {
             collectionStartedAt: today,
             updatedAt: new Date().toISOString()
         };
-        await saveContract(updatedContract);
-        return jsonResponse(response, 200, { contract: await getContractDetails(updatedContract) });
+        await saveContract(session, updatedContract);
+        return jsonResponse(response, 200, { contract: await getContractDetails(session, updatedContract) });
     }
     const chargePaymentRoute = path.match(/^\/api\/contracts\/([^/]+)\/charges\/([^/]+)\/payment$/);
     if (chargePaymentRoute && ['PUT', 'DELETE'].includes(method)) {
@@ -1935,13 +2448,13 @@ async function handleApi(request, response, url) {
         if (!isValidContractPaymentDate(dueDate)) {
             return jsonResponse(response, 400, { error: 'La fecha del cobro no es válida.' });
         }
-        const contract = await getContract(id);
+        const contract = await getContract(session, id);
         if (!contract) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         const activationDate = getContractActivationDate(contract);
         if (!activationDate) {
             return jsonResponse(response, 400, { error: 'Primero debes empezar a cobrar este contrato.' });
         }
-        const charges = await getContractCharges(id);
+        const charges = await getContractCharges(session, id);
         const nextChargeDate = getNextChargeDueDate(contract, charges);
         const existingCharge = charges.find(charge => charge.dueDate === dueDate);
         if (method === 'PUT') {
@@ -1962,10 +2475,10 @@ async function handleApi(request, response, url) {
             if (!Number.isFinite(amount) || amount <= 0) {
                 return jsonResponse(response, 409, { error: 'Primero define el monto de este cobro.' });
             }
-            await saveContractCharge(id, dueDate, amount, paidAt);
+            await saveContractCharge(session, id, dueDate, amount, paidAt);
             return jsonResponse(response, 200, {
                 charge: { dueDate, amount, paidAt },
-                contract: await getContractDetails({ ...contract, id })
+                contract: await getContractDetails(session, { ...contract, id })
             });
         }
         if (!existingCharge) {
@@ -1978,10 +2491,10 @@ async function handleApi(request, response, url) {
         if (!existingCharge.paidAt || latestPaidCharge?.dueDate !== dueDate) {
             return jsonResponse(response, 409, { error: 'Solo se puede revertir el pago más reciente.' });
         }
-        await saveContractCharge(id, dueDate, existingCharge.amount);
+        await saveContractCharge(session, id, dueDate, existingCharge.amount);
         return jsonResponse(response, 200, {
             charge: { dueDate, amount: existingCharge.amount, paidAt: '' },
-            contract: await getContractDetails({ ...contract, id })
+            contract: await getContractDetails(session, { ...contract, id })
         });
     }
     const contractChargeRoute = path.match(/^\/api\/contracts\/([^/]+)\/charges\/([^/]+)$/);
@@ -1991,12 +2504,12 @@ async function handleApi(request, response, url) {
         if (!isValidContractPaymentDate(dueDate)) {
             return jsonResponse(response, 400, { error: 'La fecha del cobro no es válida.' });
         }
-        const contract = await getContract(id);
+        const contract = await getContract(session, id);
         if (!contract) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         if (!contract.collectionStartedAt) {
             return jsonResponse(response, 400, { error: 'Primero debes empezar a cobrar este contrato.' });
         }
-        const charges = await getContractCharges(id);
+        const charges = await getContractCharges(session, id);
         if (getNextChargeDueDate(contract, charges) !== dueDate) {
             return jsonResponse(response, 409, { error: 'Este ya no es el período de cobro pendiente.' });
         }
@@ -2015,23 +2528,23 @@ async function handleApi(request, response, url) {
             Math.abs(amount - roundedAmount) > 1e-8) {
             return jsonResponse(response, 400, { error: 'El monto del cobro debe ser mayor que cero y tener hasta dos decimales.' });
         }
-        await saveContractCharge(id, dueDate, roundedAmount);
+        await saveContractCharge(session, id, dueDate, roundedAmount);
         return jsonResponse(response, 200, {
             charge: { dueDate, amount: roundedAmount, paidAt: '' },
-            contract: await getContractDetails({ ...contract, id })
+            contract: await getContractDetails(session, { ...contract, id })
         });
     }
     const contractRoute = path.match(/^\/api\/contracts\/([^/]+)$/);
     if (contractRoute && method === 'DELETE') {
         const id = decodeURIComponent(contractRoute[1]);
-        if (!await getContract(id)) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
-        if (!await deleteContract(id)) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        if (!await getContract(session, id)) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        if (!await deleteContract(session, id)) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         return jsonResponse(response, 200, { deleted: true });
     }
     const invoiceEmailRetryRoute = path.match(/^\/api\/invoices\/([^/]+)\/email\/retry$/);
     if (method === 'POST' && invoiceEmailRetryRoute) {
         const id = decodeURIComponent(invoiceEmailRetryRoute[1]);
-        const invoice = await getInvoice(id);
+        const invoice = await getInvoice(session, id);
         if (!invoice) return jsonResponse(response, 404, { error: 'No se encontró la factura.' });
         if (!invoice.automaticContract?.email) {
             return jsonResponse(response, 409, { error: 'Esta factura no tiene un envío automático pendiente.' });
@@ -2039,16 +2552,28 @@ async function handleApi(request, response, url) {
         if (invoice.automaticContract.email.status === 'sent') {
             return jsonResponse(response, 409, { error: 'La factura ya fue enviada por correo.' });
         }
-        const updatedInvoice = await sendInvoiceWithStatus(invoice, await getIssuer());
-        return jsonResponse(response, 200, { invoice: updatedInvoice });
+        try {
+            const numberedInvoice = await ensureContractInvoiceNumber(session, invoice);
+            const updatedInvoice = await sendInvoiceWithStatus(
+                numberedInvoice,
+                await getIssuer(session),
+                session
+            );
+            return jsonResponse(response, 200, { invoice: updatedInvoice });
+        } catch (error) {
+            return jsonResponse(response, error.status || 502, {
+                error: error.message,
+                invoice: await getInvoice(session, invoice.id)
+            });
+        }
     }
     if (method === 'PUT' && path === '/api/settings/issuer') {
         const issuer = validateIssuer(await readJson(request));
-        await saveIssuer(issuer);
+        await saveIssuer(session, issuer);
         return jsonResponse(response, 200, { issuer });
     }
     if (method === 'POST' && path === '/api/migrate') {
-        if ((await listInvoices()).length > 0) {
+        if ((await listInvoices(session)).length > 0) {
             return jsonResponse(response, 409, { error: 'La base de datos ya contiene facturas; no se importaron datos.' });
         }
         const body = await readJson(request);
@@ -2056,26 +2581,26 @@ async function handleApi(request, response, url) {
             return jsonResponse(response, 400, { error: 'La lista de facturas para importar no es válida.' });
         }
         const invoices = body.invoices.map(validateInvoice);
-        if (body.issuer) await saveIssuer(validateIssuer(body.issuer));
-        await saveInvoices(invoices);
-        const [issuer, savedInvoices] = await Promise.all([getIssuer(), listInvoices()]);
+        if (body.issuer) await saveIssuer(session, validateIssuer(body.issuer));
+        await saveInvoices(session, invoices);
+        const [issuer, savedInvoices] = await Promise.all([getIssuer(session), listInvoices(session)]);
         return jsonResponse(response, 200, { issuer, invoices: savedInvoices });
     }
     if (method === 'GET' && path === '/api/invoices') {
-        return jsonResponse(response, 200, { invoices: await listInvoices() });
+        return jsonResponse(response, 200, { invoices: await listInvoices(session) });
     }
     if (method === 'POST' && path === '/api/invoices') {
         const invoice = validateInvoice(await readJson(request));
-        await saveInvoice(invoice);
+        await saveInvoice(session, invoice);
         return jsonResponse(response, 201, { invoice });
     }
     const invoiceRoute = path.match(/^\/api\/invoices\/([^/]+)(?:\/status)?$/);
     if (invoiceRoute) {
         const id = decodeURIComponent(invoiceRoute[1]);
-        const existing = await getInvoice(id);
+        const existing = await getInvoice(session, id);
         if (!existing) return jsonResponse(response, 404, { error: 'No se encontró la factura.' });
         if (method === 'DELETE' && !path.endsWith('/status')) {
-            if (!await deleteInvoice(id)) return jsonResponse(response, 404, { error: 'No se encontró la factura.' });
+            if (!await deleteInvoice(session, id)) return jsonResponse(response, 404, { error: 'No se encontró la factura.' });
             return jsonResponse(response, 200, { deleted: true });
         }
         if (method === 'PUT' && !path.endsWith('/status')) {
@@ -2084,7 +2609,7 @@ async function handleApi(request, response, url) {
             const invoice = existing.automaticContract
                 ? { ...validatedInvoice, automaticContract: existing.automaticContract }
                 : validatedInvoice;
-            await saveInvoice(invoice);
+            await saveInvoice(session, invoice);
             return jsonResponse(response, 200, { invoice });
         }
         if (method === 'PATCH' && path.endsWith('/status')) {
@@ -2093,7 +2618,7 @@ async function handleApi(request, response, url) {
                 return jsonResponse(response, 400, { error: 'El estado de la factura no es válido.' });
             }
             const invoice = { ...existing, status: body.status, updatedAt: new Date().toISOString() };
-            await saveInvoice(invoice);
+            await saveInvoice(session, invoice);
             return jsonResponse(response, 200, { invoice });
         }
     }
@@ -2107,9 +2632,8 @@ export async function handleRequest(request, response) {
             await handleApi(request, response, url);
             return;
         }
-        if ((request.method === 'GET' || request.method === 'HEAD') &&
-            (url.pathname === '/' || url.pathname === '/sistema_de_facturaci_n_comercial_panam_usd_itbms.html')) {
-            const html = readFileSync(htmlPath);
+        if ((request.method === 'GET' || request.method === 'HEAD') && publicHtmlPaths.has(url.pathname)) {
+            const html = readFileSync(publicHtmlPaths.get(url.pathname));
             response.writeHead(200, {
                 'Content-Type': 'text/html; charset=utf-8',
                 'Cache-Control': 'no-cache',
@@ -2165,18 +2689,40 @@ function scheduleLocalContractAutomation() {
     }, millisecondsUntilPanamaMidnight());
 }
 
+function scheduleLocalBackup() {
+    if (process.env.VERCEL === '1') return;
+    const backupConfigured = process.env.R2_ACCOUNT_ID && process.env.R2_ACCESS_KEY_ID &&
+        process.env.R2_SECRET_ACCESS_KEY && process.env.R2_BUCKET_NAME && process.env.BACKUP_ENCRYPTION_KEY;
+    if (!backupConfigured) return;
+    backupTimer = setTimeout(async () => {
+        try {
+            const backup = await createDailyBackup();
+            console.log(`Scheduled R2 backup created: ${backup.key} (${backup.bytes} bytes).`);
+        } catch (error) {
+            console.error('Scheduled R2 backup failed:', error);
+        } finally {
+            scheduleLocalBackup();
+        }
+    }, millisecondsUntilPanamaMidnight());
+}
+
 let server;
 async function startServer() {
+    if (!supabaseAnonKey) {
+        throw new Error('Configura SUPABASE_ANON_KEY para autenticar usuarios y aplicar aislamiento RLS por empresa.');
+    }
     await supabaseRequest('facturapro_admin', 'select=id&limit=1');
+    await supabaseRequest('facturapro_companies', 'select=id&limit=1');
+    await supabaseRequest('facturapro_memberships', 'select=user_id&limit=1');
     await supabaseRequest('facturapro_sessions', 'select=token_hash&limit=1');
     await supabaseRequest('rpc/facturapro_login_is_blocked', '', {
         method: 'POST',
         body: { p_attempt_key: '0'.repeat(64) }
     });
-    const admin = await getAdmin();
-    if (!admin) {
+    const companies = await supabaseRequest('facturapro_companies', 'select=id&limit=1');
+    if (!companies.length) {
         if (!configuredSetupToken) {
-            throw new Error('Configura FACTURAPRO_SETUP_TOKEN en .env (mínimo 32 caracteres) antes de crear la cuenta administradora.');
+            throw new Error('Configura FACTURAPRO_SETUP_TOKEN en .env (mínimo 32 caracteres) antes de crear la empresa propietaria.');
         }
         setupTokenExpiresAt = Date.now() + 15 * 60 * 1000;
     }
@@ -2193,12 +2739,14 @@ async function startServer() {
                 }
             }).catch(error => console.error('Startup contract invoice processing failed:', error));
             scheduleLocalContractAutomation();
+            scheduleLocalBackup();
         }
     });
 }
 
 function closeServer() {
     if (contractAutomationTimer) clearTimeout(contractAutomationTimer);
+    if (backupTimer) clearTimeout(backupTimer);
     if (!server) return process.exit(0);
     server.close(() => {
         process.exit(0);

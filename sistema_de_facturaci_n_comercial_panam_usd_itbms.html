@@ -508,9 +508,17 @@
             <p id="auth-description" class="mt-1 mb-6 text-sm leading-relaxed text-slate-500"></p>
             <form onsubmit="handleAuthSubmit(event)" class="space-y-4">
                 <div id="auth-username-group">
-                    <label for="auth-username" class="block text-sm font-medium text-slate-700 mb-1">Usuario</label>
-                    <input id="auth-username" autocomplete="username" required minlength="3" maxlength="60"
+                    <label id="auth-username-label" for="auth-username" class="block text-sm font-medium text-slate-700 mb-1">Correo electrónico</label>
+                    <input id="auth-username" type="email" autocomplete="username" required maxlength="254"
                         class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
+                </div>
+                <div id="auth-company-group" class="hidden">
+                    <label for="auth-company-name" class="block text-sm font-medium text-slate-700 mb-1">Nombre de la empresa</label>
+                    <input id="auth-company-name" maxlength="200" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
+                </div>
+                <div id="auth-migration-email-group" class="hidden">
+                    <label for="auth-migration-email" class="block text-sm font-medium text-slate-700 mb-1">Correo electrónico para Supabase Auth</label>
+                    <input id="auth-migration-email" type="email" autocomplete="email" maxlength="254" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                 </div>
                 <div id="auth-setup-token-group" class="hidden">
                     <label for="auth-setup-token" class="block text-sm font-medium text-slate-700 mb-1">Token de configuración inicial</label>
@@ -519,7 +527,7 @@
                     <p class="text-xs text-slate-500 mt-1">Código mostrado en la terminal al iniciar el servidor; vence en 15 minutos.</p>
                 </div>
                 <div>
-                    <label for="auth-password" class="block text-sm font-medium text-slate-700 mb-1">Contraseña</label>
+                    <label id="auth-password-label" for="auth-password" class="block text-sm font-medium text-slate-700 mb-1">Contraseña</label>
                     <input id="auth-password" type="password" autocomplete="current-password" required minlength="12"
                         class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                     <p id="auth-password-hint" class="hidden text-xs text-slate-500 mt-1">Usa al menos 12 caracteres.</p>
@@ -587,6 +595,14 @@
                     <button id="tab-btn-contracts" onclick="switchTab('contracts')" class="flex shrink-0 items-center gap-2 whitespace-nowrap px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-slate-700/50">
                         <i data-lucide="file-signature" class="w-4 h-4"></i>
                         <span>Contratos</span>
+                    </button>
+                    <button id="tab-btn-plans" onclick="switchTab('plans')" class="flex shrink-0 items-center gap-2 whitespace-nowrap px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-slate-700/50">
+                        <i data-lucide="layers-3" class="w-4 h-4"></i>
+                        <span>Planes</span>
+                    </button>
+                    <button id="tab-btn-team" onclick="switchTab('team')" class="flex shrink-0 items-center gap-2 whitespace-nowrap px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-slate-700/50">
+                        <i data-lucide="user-round-plus" class="w-4 h-4"></i>
+                        <span>Equipo</span>
                     </button>
                 </nav>
 
@@ -729,8 +745,132 @@
                         <span class="mt-2 block text-sm leading-relaxed text-slate-500">Controlar compromisos mensuales, vencimientos y pagos por cliente.</span>
                         <span class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-emerald-700">Abrir módulo <i data-lucide="arrow-right" class="h-4 w-4"></i></span>
                     </button>
+                    <button type="button" onclick="switchTab('plans')" class="group rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md">
+                        <span class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 transition group-hover:bg-indigo-600 group-hover:text-white">
+                            <i data-lucide="layers-3" class="h-6 w-6"></i>
+                        </span>
+                        <span class="block text-lg font-bold text-slate-900">Planes</span>
+                        <span class="mt-2 block text-sm leading-relaxed text-slate-500">Consulta precios, usuarios, sistemas incluidos y opciones de soporte.</span>
+                        <span class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-indigo-700">Ver planes <i data-lucide="arrow-right" class="h-4 w-4"></i></span>
+                    </button>
+                    <button id="home-team-card" type="button" onclick="switchTab('team')" class="group rounded-2xl border border-slate-200 bg-white p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-sky-300 hover:shadow-md">
+                        <span class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-sky-50 text-sky-700 transition group-hover:bg-sky-600 group-hover:text-white">
+                            <i data-lucide="user-round-plus" class="h-6 w-6"></i>
+                        </span>
+                        <span class="block text-lg font-bold text-slate-900">Equipo</span>
+                        <span class="mt-2 block text-sm leading-relaxed text-slate-500">Invita colaboradores por correo según el límite de usuarios de tu plan.</span>
+                        <span class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-sky-700">Administrar equipo <i data-lucide="arrow-right" class="h-4 w-4"></i></span>
+                    </button>
                 </div>
             </div>
+        </section>
+
+        <section id="plans-view" class="hidden space-y-6">
+            <div class="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-indigo-900 p-7 text-white shadow-lg sm:p-10">
+                <p class="text-xs font-bold uppercase tracking-[0.2em] text-indigo-300">Planes mensuales</p>
+                <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Un plan para cada etapa</h1>
+                <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">Compara usuarios, alcance de sistemas y nivel de soporte.</p>
+            </div>
+
+            <div class="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3" aria-label="Planes disponibles">
+                <article class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 class="text-xl font-bold text-slate-900">Básico</h2>
+                        <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">Esencial</span>
+                    </div>
+                    <p class="mt-5 text-4xl font-extrabold tracking-tight text-slate-900">$25<span class="ml-1 text-sm font-semibold text-slate-500">/mes</span></p>
+                    <dl class="mt-6 flex-1 divide-y divide-slate-100">
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Usuarios</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">1–3 usuarios</dd>
+                        </div>
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Alcance</dt>
+                            <dd class="mt-1 text-sm leading-relaxed text-slate-700">Un sistema: Factura Pro o HSEQ</dd>
+                        </div>
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Soporte</dt>
+                            <dd class="mt-1 text-sm text-slate-700">Correo</dd>
+                        </div>
+                    </dl>
+                </article>
+
+                <article class="relative flex flex-col rounded-2xl border-2 border-indigo-500 bg-white p-6 shadow-md sm:p-7">
+                    <span class="absolute right-5 top-5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">Ambos sistemas</span>
+                    <h2 class="pr-28 text-xl font-bold text-slate-900">Profesional</h2>
+                    <p class="mt-5 text-4xl font-extrabold tracking-tight text-slate-900">$50<span class="ml-1 text-sm font-semibold text-slate-500">/mes</span></p>
+                    <dl class="mt-6 flex-1 divide-y divide-slate-100">
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Usuarios</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">5–10 usuarios</dd>
+                        </div>
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Alcance</dt>
+                            <dd class="mt-1 text-sm leading-relaxed text-slate-700">Factura Pro y HSEQ</dd>
+                        </div>
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Soporte</dt>
+                            <dd class="mt-1 text-sm text-slate-700">WhatsApp y correo</dd>
+                        </div>
+                    </dl>
+                </article>
+
+                <article class="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 class="text-xl font-bold text-slate-900">Empresarial</h2>
+                        <span class="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">Prioritario</span>
+                    </div>
+                    <p class="mt-5 text-4xl font-extrabold tracking-tight text-slate-900">$100<span class="ml-1 text-sm font-semibold text-slate-500">/mes</span></p>
+                    <dl class="mt-6 flex-1 divide-y divide-slate-100">
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Usuarios</dt>
+                            <dd class="mt-1 text-sm font-semibold text-slate-800">Ilimitados (20 o más)</dd>
+                        </div>
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Alcance</dt>
+                            <dd class="mt-1 text-sm leading-relaxed text-slate-700">Factura Pro y HSEQ, con mejoras priorizadas</dd>
+                        </div>
+                        <div class="py-3">
+                            <dt class="text-xs font-semibold uppercase tracking-wide text-slate-400">Soporte</dt>
+                            <dd class="mt-1 text-sm text-slate-700">Prioritario</dd>
+                        </div>
+                    </dl>
+                </article>
+            </div>
+        </section>
+
+        <section id="team-view" class="hidden space-y-6">
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <p class="text-xs font-bold uppercase tracking-[0.18em] text-sky-700">Usuarios de la empresa</p>
+                <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">Equipo</h1>
+                <p class="mt-2 text-sm leading-relaxed text-slate-500">Invita a cada colaborador con su correo. Supabase Auth enviará el enlace de acceso; los usuarios quedan aislados a los datos de esta empresa.</p>
+                <p id="team-plan-summary" class="mt-3 text-xs font-semibold text-sky-800"></p>
+            </div>
+            <form id="team-invite-form" onsubmit="inviteTeamMember(event)" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="text-base font-bold text-slate-900">Invitar usuario</h2>
+                <div class="mt-4 flex flex-col gap-3 sm:flex-row">
+                    <label class="sr-only" for="team-invite-email">Correo electrónico</label>
+                    <input id="team-invite-email" type="email" required maxlength="254" placeholder="colaborador@empresa.com" class="min-w-0 flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
+                    <button id="team-invite-submit" type="submit" class="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800">
+                        <i data-lucide="send" class="h-4 w-4"></i> Enviar invitación
+                    </button>
+                </div>
+                <p class="mt-2 text-xs text-slate-500">El límite de usuarios de tu plan se valida al enviar cada invitación.</p>
+            </form>
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label="Usuarios del equipo">
+                <div class="border-b border-slate-100 px-5 py-4">
+                    <h2 class="font-bold text-slate-900">Miembros e invitaciones</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                            <tr><th class="px-5 py-3">Correo</th><th class="px-5 py-3">Rol</th><th class="px-5 py-3">Agregado</th></tr>
+                        </thead>
+                        <tbody id="team-members-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <p id="team-members-empty" class="hidden px-5 py-8 text-center text-sm text-slate-500">No se encontraron miembros del equipo.</p>
+            </section>
         </section>
 
         <section id="clients-view" class="hidden space-y-6">
@@ -1685,6 +1825,7 @@
         let savedClients = [];
         let savedContracts = [];
         let currentEditingContractId = null;
+        let currentCompany = null;
         let resendConfigured = false;
         let authMode = 'login';
         let loginScreenRequested = false;
@@ -1708,11 +1849,31 @@
         document.addEventListener('DOMContentLoaded', async () => {
             lucide.createIcons();
             try {
+                const inviteSession = new URLSearchParams(window.location.hash.slice(1));
+                const invited = inviteSession.get('type') === 'invite';
+                if (inviteSession.has('access_token') && inviteSession.has('refresh_token')) {
+                    await apiRequest('/api/auth/exchange', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            accessToken: inviteSession.get('access_token'),
+                            refreshToken: inviteSession.get('refresh_token'),
+                            expiresIn: inviteSession.get('expires_in')
+                        })
+                    });
+                    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+                    if (invited) {
+                        authMode = 'password-setup';
+                        showAuthView();
+                    } else {
+                        await enterApplication();
+                    }
+                    return;
+                }
                 const status = await apiRequest('/api/auth/status');
-                authMode = status.setupRequired ? 'setup' : 'login';
+                authMode = status.setupRequired ? 'setup' : status.migrationRequired ? 'migration' : 'login';
                 if (status.authenticated) {
                     await enterApplication();
-                } else if (loginScreenRequested) {
+                } else if (loginScreenRequested || status.setupRequired || status.migrationRequired) {
                     showAuthView();
                 } else {
                     showWelcomeView();
@@ -1731,7 +1892,8 @@
             });
             const result = await response.json().catch(() => ({}));
             if (!response.ok) {
-                if (response.status === 401 && url !== '/api/auth/login' && url !== '/api/auth/setup') {
+                if (response.status === 401 &&
+                    !['/api/auth/login', '/api/auth/setup', '/api/auth/migrate'].includes(url)) {
                     showAuthView();
                 }
                 throw new Error(result.error || `Error del servidor (${response.status})`);
@@ -1746,16 +1908,39 @@
             document.getElementById('app-header').classList.add('hidden');
             document.getElementById('main-workspace').classList.add('hidden');
             const setup = authMode === 'setup';
-            document.getElementById('auth-title').textContent = setup ? 'Crear cuenta administradora' : 'Iniciar sesión';
+            const migration = authMode === 'migration';
+            const passwordSetup = authMode === 'password-setup';
+            document.getElementById('auth-title').textContent = setup
+                ? 'Crear empresa y cuenta propietaria'
+                : migration ? 'Migrar cuenta a Supabase Auth'
+                    : passwordSetup ? 'Crea tu contraseña' : 'Iniciar sesión';
             document.getElementById('auth-description').textContent = setup
-                ? 'Ingresa el token privado configurado como FACTURAPRO_SETUP_TOKEN. No se muestra ni se registra en la aplicación.'
-                : 'Ingresa tus credenciales para acceder a las facturas y la configuración.';
-            document.getElementById('auth-submit').textContent = setup ? 'Crear cuenta e ingresar' : 'Iniciar sesión';
+                ? 'Ingresa tu correo, nombre de empresa, contraseña y el token privado de configuración.'
+                : migration
+                    ? 'Verifica tu cuenta anterior y asígnale un correo. Se conservarán tus datos y contraseña.'
+                    : passwordSetup
+                        ? 'La invitación fue verificada. Define una contraseña para continuar.'
+                        : 'Ingresa tu correo electrónico y contraseña para acceder a tu empresa.';
+            document.getElementById('auth-submit').textContent = setup
+                ? 'Crear empresa e ingresar'
+                : migration ? 'Migrar cuenta e ingresar'
+                    : passwordSetup ? 'Guardar contraseña' : 'Iniciar sesión';
             document.getElementById('auth-password-hint').classList.toggle('hidden', !setup);
-            document.getElementById('auth-password').autocomplete = setup ? 'new-password' : 'current-password';
+            document.getElementById('auth-password').autocomplete = setup || passwordSetup ? 'new-password' : 'current-password';
+            document.getElementById('auth-username-group').classList.toggle('hidden', passwordSetup);
+            document.getElementById('auth-username').required = !passwordSetup;
+            document.getElementById('auth-password-label').textContent = passwordSetup ? 'Nueva contraseña' : 'Contraseña';
             document.getElementById('auth-setup-token-group').classList.toggle('hidden', !setup);
             document.getElementById('auth-setup-token').required = setup;
+            document.getElementById('auth-company-group').classList.toggle('hidden', !setup && !migration);
+            document.getElementById('auth-company-name').required = setup || migration;
+            document.getElementById('auth-migration-email-group').classList.toggle('hidden', !migration);
+            document.getElementById('auth-migration-email').required = migration;
+            document.getElementById('auth-username-label').textContent = migration ? 'Usuario anterior' : 'Correo electrónico';
+            document.getElementById('auth-username').type = migration ? 'text' : 'email';
+            document.getElementById('auth-username').maxLength = migration ? 60 : 254;
             if (!setup) document.getElementById('auth-setup-token').value = '';
+            if (!migration) document.getElementById('auth-migration-email').value = '';
             setAuthError('');
             lucide.createIcons();
         }
@@ -1772,6 +1957,8 @@
             document.getElementById('main-workspace').classList.add('hidden');
             document.getElementById('auth-password').value = '';
             document.getElementById('auth-setup-token').value = '';
+            document.getElementById('auth-company-name').value = '';
+            document.getElementById('auth-migration-email').value = '';
             setAuthError('');
             lucide.createIcons();
         }
@@ -1788,17 +1975,32 @@
             button.disabled = true;
             setAuthError('');
             try {
-                const endpoint = authMode === 'setup' ? '/api/auth/setup' : '/api/auth/login';
-                await apiRequest(endpoint, {
-                    method: 'POST',
-                    body: JSON.stringify({
+                const endpoint = authMode === 'setup' ? '/api/auth/setup'
+                    : authMode === 'migration' ? '/api/auth/migrate'
+                        : authMode === 'password-setup' ? '/api/auth/password' : '/api/auth/login';
+                const identity = authMode === 'migration'
+                    ? {
                         username: document.getElementById('auth-username').value.trim(),
+                        email: document.getElementById('auth-migration-email').value.trim()
+                    }
+                    : { email: document.getElementById('auth-username').value.trim() };
+                await apiRequest(endpoint, {
+                    method: authMode === 'password-setup' ? 'PUT' : 'POST',
+                    body: JSON.stringify({
+                        ...(authMode === 'password-setup' ? {} : identity),
+                        ...(authMode === 'setup' || authMode === 'migration'
+                            ? { companyName: document.getElementById('auth-company-name').value.trim() }
+                            : {}),
                         password: document.getElementById('auth-password').value,
-                        setupToken: document.getElementById('auth-setup-token').value
+                        ...(authMode === 'setup'
+                            ? { setupToken: document.getElementById('auth-setup-token').value }
+                            : {})
                     })
                 });
                 document.getElementById('auth-password').value = '';
                 document.getElementById('auth-setup-token').value = '';
+                document.getElementById('auth-company-name').value = '';
+                document.getElementById('auth-migration-email').value = '';
                 await enterApplication();
             } catch (error) {
                 setAuthError(error.message);
@@ -1851,7 +2053,13 @@
             savedInvoices = invoices;
             savedClients = clientData.clients;
             savedContracts = contractData.contracts;
+            currentCompany = data.company;
             resendConfigured = Boolean(data.resendConfigured);
+            const canManageTeam = ['owner', 'admin'].includes(currentCompany?.role);
+            document.getElementById('home-team-card').classList.toggle('hidden', !canManageTeam);
+            const planLabels = { basic: 'Básico', professional: 'Profesional', enterprise: 'Empresarial' };
+            document.getElementById('team-plan-summary').textContent =
+                `Plan ${planLabels[currentCompany?.plan] || 'Básico'} · los usuarios se limitan según el plan contratado.`;
             loadIssuerData(issuer);
             renderClientSelect();
             renderClientCatalog();
@@ -3744,6 +3952,16 @@
                 renderHistoryTable();
                 showToast('Factura enviada por correo correctamente', 'success');
             } catch (error) {
+                try {
+                    const result = await apiRequest('/api/invoices');
+                    savedInvoices = result.invoices;
+                    updateHistoryBadge();
+                    renderHistoryTable();
+                    renderContractInvoiceHistory();
+                } catch (refreshError) {
+                    showToast(`${error.message} No se pudo actualizar el historial: ${refreshError.message}`, 'error');
+                    return;
+                }
                 showToast(`No se pudo enviar la factura: ${error.message}`, 'error');
             }
         }
@@ -4569,7 +4787,9 @@
                 reports: document.getElementById('reports-view'),
                 receivables: document.getElementById('receivables-view'),
                 payments: document.getElementById('payments-view'),
-                contracts: document.getElementById('contracts-view')
+                contracts: document.getElementById('contracts-view'),
+                plans: document.getElementById('plans-view'),
+                team: document.getElementById('team-view')
             };
             const buttons = {
                 home: document.getElementById('tab-btn-home'),
@@ -4579,7 +4799,9 @@
                 reports: document.getElementById('tab-btn-reports'),
                 receivables: document.getElementById('tab-btn-receivables'),
                 payments: document.getElementById('tab-btn-payments'),
-                contracts: document.getElementById('tab-btn-contracts')
+                contracts: document.getElementById('tab-btn-contracts'),
+                plans: document.getElementById('tab-btn-plans'),
+                team: document.getElementById('tab-btn-team')
             };
             const activeClasses = 'flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all bg-emerald-600 text-white shadow-sm';
             const inactiveClasses = 'flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-slate-700/50';
@@ -4587,6 +4809,7 @@
             Object.entries(views).forEach(([name, view]) => {
                 view.classList.toggle('hidden', name !== tabName);
                 buttons[name].className = name === tabName ? activeClasses : inactiveClasses;
+                if (name === 'team') buttons[name].classList.toggle('hidden', !['owner', 'admin'].includes(currentCompany?.role));
             });
 
             document.getElementById('header-print-button').classList.toggle('hidden', tabName !== 'editor');
@@ -4605,8 +4828,57 @@
                 renderReceivables();
             } else if (tabName === 'contracts') {
                 renderContracts();
+            } else if (tabName === 'team') {
+                renderTeamMembers();
             }
             lucide.createIcons();
+        }
+
+        async function renderTeamMembers() {
+            const tbody = document.getElementById('team-members-tbody');
+            const empty = document.getElementById('team-members-empty');
+            tbody.replaceChildren();
+            try {
+                const { members } = await apiRequest('/api/team/members');
+                for (const member of members) {
+                    const row = document.createElement('tr');
+                    const emailCell = document.createElement('td');
+                    const roleCell = document.createElement('td');
+                    const dateCell = document.createElement('td');
+                    emailCell.className = 'px-5 py-3 font-medium text-slate-800';
+                    roleCell.className = 'px-5 py-3 text-slate-600';
+                    dateCell.className = 'px-5 py-3 whitespace-nowrap text-slate-500';
+                    emailCell.textContent = member.email;
+                    roleCell.textContent = member.role === 'owner' ? 'Propietario'
+                        : member.role === 'admin' ? 'Administrador' : 'Miembro';
+                    dateCell.textContent = formatDateReadable(String(member.created_at || '').slice(0, 10));
+                    row.append(emailCell, roleCell, dateCell);
+                    tbody.appendChild(row);
+                }
+                empty.classList.toggle('hidden', members.length > 0);
+            } catch (error) {
+                empty.classList.remove('hidden');
+                empty.textContent = error.message;
+            }
+        }
+
+        async function inviteTeamMember(event) {
+            event.preventDefault();
+            const button = document.getElementById('team-invite-submit');
+            button.disabled = true;
+            try {
+                await apiRequest('/api/team/invitations', {
+                    method: 'POST',
+                    body: JSON.stringify({ email: document.getElementById('team-invite-email').value.trim() })
+                });
+                document.getElementById('team-invite-email').value = '';
+                showToast('Invitación enviada', 'success');
+                await renderTeamMembers();
+            } catch (error) {
+                showToast(error.message, 'error');
+            } finally {
+                button.disabled = false;
+            }
         }
 
         function toggleAccordion(bodyId, chevronId) {

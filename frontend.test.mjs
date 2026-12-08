@@ -7,6 +7,56 @@ const html = readFileSync(new URL('./sistema_de_facturaci_n_comercial_panam_usd_
 const inlineScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0]?.[1];
 assert.ok(inlineScript, 'The app must contain its inline script');
 
+test('plans module shows the three monthly plans and is reachable from navigation', () => {
+    for (const text of [
+        'id="plans-view"',
+        'id="tab-btn-plans"',
+        'id="team-view"',
+        'id="tab-btn-team"',
+        'Invitar usuario',
+        '/api/team/invitations',
+        'Básico',
+        '$25',
+        '1–3 usuarios',
+        'Factura Pro o HSEQ',
+        'Correo',
+        'Profesional',
+        '$50',
+        '5–10 usuarios',
+        'WhatsApp y correo',
+        'Empresarial',
+        '$100',
+        'Ilimitados (20 o más)',
+        'mejoras priorizadas',
+        'Prioritario'
+    ]) {
+        assert.ok(html.includes(text), `Plans module must include "${text}"`);
+    }
+
+    const makeElement = () => ({
+        classList: {
+            hidden: false,
+            toggle(className, force) {
+                if (className === 'hidden') this.hidden = force;
+            }
+        },
+        className: ''
+    });
+    const elements = Object.fromEntries(
+        ['home', 'editor', 'history', 'clients', 'reports', 'receivables', 'payments', 'contracts', 'plans', 'team']
+            .flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
+    );
+    elements['header-print-button'] = makeElement();
+    const context = createAppContext(elements);
+    context.lucide = { createIcons() {} };
+    vm.runInContext("switchTab('plans')", context);
+
+    assert.equal(elements['plans-view'].classList.hidden, false);
+    assert.equal(elements['home-view'].classList.hidden, true);
+    assert.match(elements['tab-btn-plans'].className, /bg-emerald-600/);
+    assert.equal(elements['header-print-button'].classList.hidden, true);
+});
+
 function createAppContext(elements = {}, documentOverrides = {}) {
     const context = vm.createContext({
         document: {
@@ -238,4 +288,39 @@ test('contract invoice history filters by contract and displays its invoice coun
     vm.runInContext('renderContractInvoiceHistory()', context);
     assert.equal(elements['contract-invoice-history-tbody'].children.length, 2);
     assert.equal(elements['contract-invoice-history-count'].textContent, '2 de 3 factura(s) de contrato');
+});
+
+test('failed contract email retries refresh the invoice and show the provider reason', async () => {
+    const context = createAppContext();
+    vm.runInContext(`
+        savedInvoices = [{ id: 'invoice-1', automaticContract: { email: { status: 'pending' } } }];
+        updateHistoryBadge = () => {};
+        renderHistoryTable = () => {};
+        renderContractInvoiceHistory = () => {};
+        showToast = (message, type) => { window.lastToast = { message, type }; };
+    `, context);
+    let requestCount = 0;
+    context.apiRequest = async url => {
+        requestCount++;
+        if (url === '/api/invoices/invoice-1/email/retry') {
+            throw new Error('Resend rechazó el correo (HTTP 403): domain is not verified.');
+        }
+        return {
+            invoices: [{
+                id: 'invoice-1',
+                automaticContract: { email: { status: 'failed', error: 'domain is not verified' } }
+            }]
+        };
+    };
+
+    await vm.runInContext("retryInvoiceEmail('invoice-1')", context);
+    const result = JSON.parse(vm.runInContext(`JSON.stringify({
+        invoice: savedInvoices[0],
+        toast: window.lastToast
+    })`, context));
+
+    assert.equal(requestCount, 2);
+    assert.equal(result.invoice.automaticContract.email.status, 'failed');
+    assert.match(result.toast.message, /domain is not verified/);
+    assert.equal(result.toast.type, 'error');
 });

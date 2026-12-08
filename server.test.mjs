@@ -3,10 +3,13 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer as createHttpServer } from 'node:http';
 import { once } from 'node:events';
+import { promisify } from 'node:util';
+import { scrypt as scryptCallback } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 
 let supabaseMock;
 let vercelServer;
+let applicationServer;
 let vercelHandler;
 let applicationHandler;
 let baseUrl;
@@ -14,11 +17,16 @@ let cookie = '';
 let lastSetCookieHeader = '';
 const tables = {
     facturapro_admin: [],
+    facturapro_companies: [],
+    facturapro_memberships: [],
     facturapro_settings: [],
     facturapro_invoices: [],
     facturapro_sessions: []
 };
 const loginAttempts = new Map();
+const authUsers = new Map();
+const accessTokenUserIds = new Map();
+const scrypt = promisify(scryptCallback);
 
 function getPanamaDate(date = new Date()) {
     const parts = new Intl.DateTimeFormat('en-US', {
@@ -66,8 +74,77 @@ function projectRow(row, select) {
 function startSupabaseMock() {
     supabaseMock = createHttpServer(async (request, response) => {
         try {
-            assert.equal(request.headers.apikey, 'test-service-role-key');
             const url = new URL(request.url, 'http://localhost');
+            if (url.pathname.startsWith('/auth/v1/')) {
+                assert.ok(['test-service-role-key', 'test-anon-key'].includes(request.headers.apikey));
+                const endpoint = url.pathname.slice('/auth/v1/'.length);
+                if (request.method === 'POST' && endpoint === 'admin/users') {
+                    const body = await readBody(request);
+                    if (authUsers.has(body.email.toLowerCase())) {
+                        return sendJson(response, 422, { msg: 'User already registered' });
+                    }
+                    const user = {
+                        id: `${String(authUsers.size + 1).padStart(8, '0')}-0000-4000-8000-000000000001`,
+                        email: body.email.toLowerCase()
+                    };
+                    authUsers.set(user.email, { user, password: body.password });
+                    return sendJson(response, 200, user);
+                }
+                if (request.method === 'POST' && endpoint === 'invite') {
+                    const body = await readBody(request);
+                    if (authUsers.has(body.email.toLowerCase())) {
+                        return sendJson(response, 422, { msg: 'User already registered' });
+                    }
+                    const user = {
+                        id: `${String(authUsers.size + 1).padStart(8, '0')}-0000-4000-8000-000000000001`,
+                        email: body.email.toLowerCase()
+                    };
+                    authUsers.set(user.email, { user, password: '' });
+                    return sendJson(response, 200, user);
+                }
+                if (request.method === 'POST' && endpoint === 'token') {
+                    const body = await readBody(request);
+                    const record = authUsers.get(body.email.toLowerCase());
+                    if (!record || record.password !== body.password) {
+                        return sendJson(response, 400, { msg: 'Invalid login credentials' });
+                    }
+                    const accessToken = `test-access-${record.user.id}`;
+                    accessTokenUserIds.set(accessToken, record.user.id);
+                    return sendJson(response, 200, {
+                        access_token: accessToken,
+                        refresh_token: `test-refresh-${record.user.id}`,
+                        expires_in: 3600,
+                        user: record.user
+                    });
+                }
+                if (request.method === 'GET' && endpoint === 'user') {
+                    const userId = accessTokenUserIds.get(request.headers.authorization?.replace('Bearer ', ''));
+                    const user = [...authUsers.values()].find(entry => entry.user.id === userId)?.user;
+                    return user ? sendJson(response, 200, user) : sendJson(response, 401, { msg: 'Invalid token' });
+                }
+                if (request.method === 'PUT' && endpoint === 'user') {
+                    const userId = accessTokenUserIds.get(request.headers.authorization?.replace('Bearer ', ''));
+                    const entry = [...authUsers.values()].find(value => value.user.id === userId);
+                    if (!entry) return sendJson(response, 401, { msg: 'Invalid token' });
+                    const body = await readBody(request);
+                    entry.password = body.password;
+                    return sendJson(response, 200, entry.user);
+                }
+                if (request.method === 'POST' && endpoint === 'logout') return sendJson(response, 200, {});
+                if (request.method === 'DELETE' && /^admin\/users\/.+/.test(endpoint)) {
+                    const userId = endpoint.split('/').pop();
+                    const entry = [...authUsers.entries()].find(([, value]) => value.user.id === userId);
+                    if (entry) authUsers.delete(entry[0]);
+                    return sendJson(response, 200, {});
+                }
+                return sendJson(response, 404, { msg: 'Unknown auth endpoint' });
+            }
+            const isServiceRole = request.headers.apikey === 'test-service-role-key';
+            const accessToken = request.headers.authorization?.replace('Bearer ', '');
+            const authUserId = accessTokenUserIds.get(accessToken);
+            assert.ok(isServiceRole || (
+                request.headers.apikey === 'test-anon-key' && authUserId
+            ));
             if (url.pathname.startsWith('/rest/v1/rpc/')) {
                 const procedure = url.pathname.split('/').pop();
                 const body = await readBody(request);
@@ -96,6 +173,19 @@ function startSupabaseMock() {
             const rows = tables[table];
             if (!rows) return sendJson(response, 404, { message: 'Unknown table' });
             let matching = rows.filter(row => rowMatches(row, url));
+            if (!isServiceRole) {
+                if (table === 'facturapro_memberships') {
+                    const ownMembership = tables.facturapro_memberships.find(row => row.user_id === authUserId);
+                    matching = matching.filter(row => row.user_id === authUserId ||
+                        (['owner', 'admin'].includes(ownMembership?.role) &&
+                            row.empresa_id === ownMembership.empresa_id));
+                } else if (['facturapro_companies', 'facturapro_settings', 'facturapro_invoices'].includes(table)) {
+                    const companyIds = tables.facturapro_memberships
+                        .filter(row => row.user_id === authUserId)
+                        .map(row => row.empresa_id);
+                    matching = matching.filter(row => companyIds.includes(row.empresa_id || row.id));
+                }
+            }
 
             if (request.method === 'GET') {
                 if (url.searchParams.has('order')) {
@@ -111,10 +201,20 @@ function startSupabaseMock() {
                 const body = await readBody(request);
                 const inputRows = Array.isArray(body) ? body : [body];
                 for (const input of inputRows) {
-                    const conflictKey = table === 'facturapro_admin' ? 'id'
-                        : table === 'facturapro_settings' ? 'key'
-                        : table === 'facturapro_sessions' ? 'token_hash' : 'id';
-                    const index = rows.findIndex(row => row[conflictKey] === input[conflictKey]);
+                    if (!isServiceRole && ['facturapro_settings', 'facturapro_invoices'].includes(table) &&
+                        !tables.facturapro_memberships.some(row =>
+                            row.user_id === authUserId && row.empresa_id === input.empresa_id
+                        )) {
+                        return sendJson(response, 403, { message: 'row-level security violation' });
+                    }
+                    const conflictKey = table === 'facturapro_admin' ? ['id']
+                        : table === 'facturapro_settings' ? ['empresa_id', 'key']
+                        : table === 'facturapro_invoices' ? ['empresa_id', 'id']
+                            : table === 'facturapro_memberships' ? ['user_id', 'empresa_id']
+                                : table === 'facturapro_sessions' ? ['token_hash'] : ['id'];
+                    const index = rows.findIndex(row =>
+                        conflictKey.every(key => row[key] === input[key])
+                    );
                     if (index >= 0) {
                         if (request.headers.prefer?.includes('ignore-duplicates')) continue;
                         if (request.headers.prefer?.includes('merge-duplicates')) rows[index] = { ...rows[index], ...input };
@@ -158,10 +258,11 @@ async function api(path, { method = 'GET', body, expected = 200, headers = {} } 
         },
         body: body === undefined ? undefined : JSON.stringify(body)
     });
-    const setCookie = response.headers.get('set-cookie');
-    if (setCookie) {
-        lastSetCookieHeader = setCookie;
-        cookie = setCookie.split(';')[0];
+    const setCookies = response.headers.getSetCookie?.() ||
+        (response.headers.get('set-cookie') ? [response.headers.get('set-cookie')] : []);
+    if (setCookies.length) {
+        lastSetCookieHeader = setCookies.join(', ');
+        cookie = setCookies.map(value => value.split(';')[0]).join('; ');
     }
     const result = await response.json();
     assert.equal(response.status, expected, `${method} ${path}: ${JSON.stringify(result)}`);
@@ -173,6 +274,9 @@ before(async () => {
     process.env.HOST = '127.0.0.1';
     process.env.SUPABASE_URL = `http://127.0.0.1:${supabasePort}`;
     process.env.SUPABASE_SERVICE_ROLE_KEY = 'test-service-role-key';
+    process.env.SUPABASE_ANON_KEY = 'test-anon-key';
+    process.env.SUPABASE_AUTH_REDIRECT_URL = 'https://facturapro.test/';
+    process.env.FACTURAPRO_PROVISIONING_TOKEN = 'test-private-provisioning-token-long-32';
     process.env.FACTURAPRO_SETUP_TOKEN = 'test-initial-setup-token-000000000001';
     process.env.CRON_SECRET = 'test-contract-cron-secret-at-least-32-characters';
     process.env.RESEND_API_KEY = 'test-resend-api-key';
@@ -183,9 +287,15 @@ before(async () => {
     vercelServer = createHttpServer(vercelHandler);
     await new Promise(resolve => vercelServer.listen(0, '127.0.0.1', resolve));
     baseUrl = `http://127.0.0.1:${vercelServer.address().port}`;
+    applicationServer = createHttpServer(applicationHandler);
+    await new Promise(resolve => applicationServer.listen(0, '127.0.0.1', resolve));
 });
 
 after(async () => {
+    if (applicationServer?.listening) {
+        applicationServer.close();
+        await once(applicationServer, 'close');
+    }
     if (vercelServer?.listening) {
         vercelServer.close();
         await once(vercelServer, 'close');
@@ -194,6 +304,21 @@ after(async () => {
         supabaseMock.close();
         await once(supabaseMock, 'close');
     }
+});
+
+test('local server serves the promotion page, system description, and application entry separately', async () => {
+    const localUrl = `http://127.0.0.1:${applicationServer.address().port}`;
+    const landing = await fetch(localUrl);
+    assert.equal(landing.status, 200);
+    assert.match(await landing.text(), /FacturaPro Panamá \| Facturación y gestión comercial/);
+
+    const description = await fetch(`${localUrl}/que-es-facturapro.html`);
+    assert.equal(description.status, 200);
+    assert.match(await description.text(), /¿Qué es FacturaPro\?/);
+
+    const application = await fetch(`${localUrl}/sistema_de_facturaci_n_comercial_panam_usd_itbms.html`);
+    assert.equal(application.status, 200);
+    assert.match(await application.text(), /id="auth-view"/);
 });
 
 test('server rejects a non-loopback listener', async () => {
@@ -246,12 +371,12 @@ test('Vercel API function exports a callable handler', () => {
 
 test('dispatches Vercel API rewrites to the requested backend path', async () => {
     const status = await api('/api?path=auth%2Fstatus');
-    assert.deepEqual(status, { setupRequired: true, authenticated: false });
+    assert.deepEqual(status, { setupRequired: true, migrationRequired: false, authenticated: false });
 });
 
 test('serves the compiled Tailwind stylesheet without the CDN runtime', async () => {
     const [htmlResponse, cssResponse] = await Promise.all([
-        fetch(baseUrl),
+        fetch(`${baseUrl}/sistema_de_facturaci_n_comercial_panam_usd_itbms.html`),
         fetch(`${baseUrl}/tailwind.css`)
     ]);
     const html = await htmlResponse.text();
@@ -265,16 +390,24 @@ test('serves the compiled Tailwind stylesheet without the CDN runtime', async ()
 });
 
 test('build creates the Vercel public output directory with app assets', async () => {
-    const [html, css] = await Promise.all([
+    const [landing, description, html, css] = await Promise.all([
+        readFile('public/index.html', 'utf8'),
+        readFile('public/que-es-facturapro.html', 'utf8'),
         readFile('public/sistema_de_facturaci_n_comercial_panam_usd_itbms.html', 'utf8'),
         readFile('public/tailwind.css', 'utf8')
     ]);
+    assert.match(landing, /Vista ilustrativa/);
+    assert.match(description, /¿Qué es FacturaPro\?/);
     assert.match(html, /href="\/tailwind\.css"/);
     assert.match(css, /\.hidden\s*\{\s*display:\s*none/);
 });
 
-test('admin authentication protects Supabase-backed invoice operations', async () => {
-    assert.deepEqual(await api('/api/auth/status'), { setupRequired: true, authenticated: false });
+test('Supabase Auth and company RLS protect tenant-backed invoice operations', async () => {
+    assert.deepEqual(await api('/api/auth/status'), {
+        setupRequired: true,
+        migrationRequired: false,
+        authenticated: false
+    });
     await api('/api/bootstrap', { expected: 401 });
     await api('/api/clients', { expected: 401 });
     await api('/api/contracts', { expected: 401 });
@@ -297,13 +430,16 @@ test('admin authentication protects Supabase-backed invoice operations', async (
         method: 'POST',
         headers: { 'X-Forwarded-Proto': 'https' },
         body: {
-            username: 'admin',
+            email: 'admin@example.test',
+            companyName: 'Empresa inicial',
             password: 'Correct-Horse-Battery-1',
             setupToken: 'test-initial-setup-token-000000000001'
         },
         expected: 201
     });
-    assert.match(lastSetCookieHeader, /;\s*Secure(?:;|$)/);
+    assert.match(lastSetCookieHeader, /;\s*Secure(?:;|,|$)/);
+    assert.equal(tables.facturapro_companies.length, 1);
+    assert.equal(tables.facturapro_memberships.length, 1);
     assert.deepEqual((await api('/api/bootstrap')).invoices, []);
 
     const serverlessRequest = {
@@ -317,7 +453,7 @@ test('admin authentication protects Supabase-backed invoice operations', async (
         socket: null,
         async *[Symbol.asyncIterator]() {
             yield Buffer.from(JSON.stringify({
-                username: 'admin',
+                email: 'admin@example.test',
                 password: 'Correct-Horse-Battery-1'
             }));
         }
@@ -337,7 +473,7 @@ test('admin authentication protects Supabase-backed invoice operations', async (
     };
     await applicationHandler(serverlessRequest, serverlessResponse);
     assert.equal(serverlessResponse.statusCode, 200);
-    assert.match(serverlessResponse.headers['Set-Cookie'], /;\s*Secure(?:;|$)/);
+    assert.match(serverlessResponse.headers['Set-Cookie'].join(', '), /;\s*Secure(?:;|,|$)/);
 
     assert.deepEqual((await api('/api/clients')).clients, []);
     const clients = [{
@@ -528,7 +664,7 @@ test('admin authentication protects Supabase-backed invoice operations', async (
     globalThis.fetch = async (input, options) => {
         if (String(input) === 'https://api.resend.com/emails') {
             resendRequests.push(JSON.parse(options.body));
-            if (resendRequests.length === 1) {
+            if (resendRequests.length <= 2) {
                 return new Response(JSON.stringify({
                     name: 'validation_error',
                     message: 'The example.com domain is not verified.'
@@ -565,23 +701,41 @@ test('admin authentication protects Supabase-backed invoice operations', async (
             .find(item => item.automaticContract?.contractId === automatedContract.id);
         assert.ok(generatedInvoice);
         assert.equal(generatedInvoice.status, 'Pendiente');
+        assert.equal(generatedInvoice.number, 'C-FAC-0000-SC');
         assert.equal(generatedInvoice.title, 'Soporte ejecutivo');
         assert.equal(generatedInvoice.items[0].itbms, false);
         assert.equal(generatedInvoice.totals.grandTotal, 75);
         assert.equal(generatedInvoice.automaticContract.email.status, 'failed');
         assert.match(generatedInvoice.automaticContract.email.error, /HTTP 403/);
         assert.match(generatedInvoice.automaticContract.email.error, /domain is not verified/);
+        const storedGeneratedInvoice = tables.facturapro_invoices.find(row =>
+            row.id === generatedInvoice.id
+        );
+        storedGeneratedInvoice.number = 'FAC-REC-20261207-LEGACY';
+        storedGeneratedInvoice.payload = {
+            ...storedGeneratedInvoice.payload,
+            number: storedGeneratedInvoice.number
+        };
+        const retryFailure = await api(`/api/invoices/${generatedInvoice.id}/email/retry`, {
+            method: 'POST',
+            body: {},
+            expected: 502
+        });
+        assert.match(retryFailure.error, /domain is not verified/);
+        assert.equal(retryFailure.invoice.automaticContract.email.status, 'failed');
+        assert.equal(retryFailure.invoice.number, 'C-FAC-0001-SC');
         const retryResult = await api(`/api/invoices/${generatedInvoice.id}/email/retry`, {
             method: 'POST',
             body: {}
         });
         assert.equal(retryResult.invoice.automaticContract.email.status, 'sent');
+        assert.equal(retryResult.invoice.number, 'C-FAC-0001-SC');
         const secondAutomation = await api('/api/cron/contracts', {
             headers: { Authorization: `Bearer ${process.env.CRON_SECRET}` }
         });
         assert.equal(secondAutomation.created, 0);
         assert.equal(secondAutomation.emailed, 0);
-        assert.equal(resendRequests.length, 2);
+        assert.equal(resendRequests.length, 3);
 
         const staleEmailContract = (await api('/api/contracts', {
             method: 'PUT',
@@ -609,10 +763,11 @@ test('admin authentication protects Supabase-backed invoice operations', async (
         });
         assert.equal(missingEmailAutomation.failed.length, 1);
         assert.equal(missingEmailAutomation.created, 1);
-        assert.equal(resendRequests.length, 2);
+        assert.equal(resendRequests.length, 3);
         const invoiceWithoutCurrentEmail = (await api('/api/invoices')).invoices
             .find(item => item.automaticContract?.contractId === staleEmailContract.id);
         assert.ok(invoiceWithoutCurrentEmail);
+        assert.equal(invoiceWithoutCurrentEmail.number, 'C-FAC-0002-SC');
         assert.equal(invoiceWithoutCurrentEmail.client.email, '');
         await api(`/api/invoices/${invoiceWithoutCurrentEmail.id}`, { method: 'DELETE' });
         await api(staleEmailContractPath, { method: 'DELETE' });
@@ -638,7 +793,8 @@ test('admin authentication protects Supabase-backed invoice operations', async (
         assert.equal(manualInvoiceResult.emailed, true);
         assert.equal(manualInvoiceResult.invoice.automaticContract.contractId, manualContract.id);
         assert.equal(manualInvoiceResult.invoice.dueDate, addDays(today, 5));
-        assert.equal(resendRequests.length, 3);
+        assert.equal(manualInvoiceResult.invoice.number, 'C-FAC-0003-SC');
+        assert.equal(resendRequests.length, 4);
         const repeatedManualInvoice = await api(`${manualContractPath}/invoices`, {
             method: 'POST',
             body: {}
@@ -646,7 +802,7 @@ test('admin authentication protects Supabase-backed invoice operations', async (
         assert.equal(repeatedManualInvoice.created, false);
         assert.equal(repeatedManualInvoice.alreadySent, true);
         assert.equal(repeatedManualInvoice.invoice.id, manualInvoiceResult.invoice.id);
-        assert.equal(resendRequests.length, 3);
+        assert.equal(resendRequests.length, 4);
         assert.equal((await api('/api/invoices')).invoices
             .filter(invoice => invoice.automaticContract?.contractId === manualContract.id).length, 1);
         await api(`/api/invoices/${manualInvoiceResult.invoice.id}`, { method: 'DELETE' });
@@ -685,6 +841,9 @@ test('admin authentication protects Supabase-backed invoice operations', async (
     const bootstrap = await api('/api/bootstrap');
     const bootstrappedIssuer = bootstrap.issuer;
     assert.equal(bootstrap.resendConfigured, true);
+    assert.equal(typeof bootstrap.company.id, 'string');
+    assert.equal(bootstrap.company.plan, 'basic');
+    assert.equal(bootstrap.company.role, 'owner');
     assert.equal(bootstrappedIssuer.achDetails, 'Cuenta ACH actualizada');
     assert.equal(bootstrappedIssuer.paymentDetails['Yappy Comercial'], 'Yappy de prueba');
 
@@ -715,15 +874,19 @@ test('admin authentication protects Supabase-backed invoice operations', async (
     })).invoice.status, 'Pagada');
 
     await api('/api/auth/logout', { method: 'POST', body: {} });
-    assert.deepEqual(await api('/api/auth/status'), { setupRequired: false, authenticated: false });
+    assert.deepEqual(await api('/api/auth/status'), {
+        setupRequired: false,
+        migrationRequired: false,
+        authenticated: false
+    });
     await api('/api/auth/login', {
         method: 'POST',
-        body: { username: 'admin', password: 'incorrect-password' },
+        body: { email: 'admin@example.test', password: 'incorrect-password' },
         expected: 401
     });
     await api('/api/auth/login', {
         method: 'POST',
-        body: { username: 'admin', password: 'Correct-Horse-Battery-1' }
+        body: { email: 'admin@example.test', password: 'Correct-Horse-Battery-1' }
     });
     assert.equal((await api('/api/invoices')).invoices[0].status, 'Pagada');
 
@@ -737,4 +900,132 @@ test('admin authentication protects Supabase-backed invoice operations', async (
     });
     assert.equal(migrated.issuer.name, 'Empresa migrada');
     assert.equal(migrated.invoices[0].id, 'legacy-1');
+
+    await api('/api/team/invitations', {
+        method: 'POST',
+        body: { email: 'colleague@example.test' },
+        expected: 201
+    });
+    const teammate = authUsers.get('colleague@example.test');
+    assert.ok(tables.facturapro_memberships.some(row =>
+        row.user_id === teammate.user.id && row.empresa_id === tables.facturapro_companies[0].id && row.role === 'member'
+    ));
+    await api('/api/team/invitations', {
+        method: 'POST',
+        body: { email: 'colleague-two@example.test' },
+        expected: 201
+    });
+    await api('/api/team/invitations', {
+        method: 'POST',
+        body: { email: 'colleague-three@example.test' },
+        expected: 409
+    });
+    assert.equal((await api('/api/team/members')).members.length, 3);
+
+    const teammateAccessToken = `test-invite-${teammate.user.id}`;
+    accessTokenUserIds.set(teammateAccessToken, teammate.user.id);
+    await api('/api/auth/exchange', {
+        method: 'POST',
+        body: {
+            accessToken: teammateAccessToken,
+            refreshToken: `test-refresh-${teammate.user.id}`,
+            expiresIn: 3600
+        }
+    });
+    await api('/api/team/members', { expected: 403 });
+    await api('/api/team/invitations', {
+        method: 'POST',
+        body: { email: 'not-allowed@example.test' },
+        expected: 403
+    });
+    await api('/api/auth/logout', { method: 'POST', body: {} });
+    await api('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'admin@example.test', password: 'Correct-Horse-Battery-1' }
+    });
+
+    await api('/api/provision/companies', {
+        method: 'POST',
+        body: { companyName: 'Empresa dos', email: 'owner-two@example.test' },
+        expected: 401
+    });
+    const provisioned = await api('/api/provision/companies', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.FACTURAPRO_PROVISIONING_TOKEN}` },
+        body: { companyName: 'Empresa dos', email: 'owner-two@example.test' },
+        expected: 201
+    });
+    const secondTenantId = provisioned.company.id;
+    const secondOwner = authUsers.get('owner-two@example.test');
+    const inviteAccessToken = `test-invite-${secondOwner.user.id}`;
+    accessTokenUserIds.set(inviteAccessToken, secondOwner.user.id);
+    await api('/api/auth/exchange', {
+        method: 'POST',
+        body: {
+            accessToken: inviteAccessToken,
+            refreshToken: `test-refresh-${secondOwner.user.id}`,
+            expiresIn: 3600
+        }
+    });
+    assert.deepEqual((await api('/api/clients')).clients, []);
+    assert.deepEqual((await api('/api/invoices')).invoices, []);
+    await api('/api/auth/password', {
+        method: 'PUT',
+        body: { password: 'short' },
+        expected: 400
+    });
+    await api('/api/auth/password', {
+        method: 'PUT',
+        body: { password: 'New-Owner-Password-123' }
+    });
+    await api('/api/invoices', {
+        method: 'POST',
+        body: { ...invoice, id: 'tenant-two-invoice', empresa_id: 'legacy-company' },
+        expected: 201
+    });
+    assert.equal(tables.facturapro_invoices.find(row => row.id === 'tenant-two-invoice').empresa_id, secondTenantId);
+    await api('/api/auth/logout', { method: 'POST', body: {} });
+    await api('/api/auth/login', {
+        method: 'POST',
+        body: { email: 'admin@example.test', password: 'Correct-Horse-Battery-1' }
+    });
+    const originalTenantInvoices = (await api('/api/invoices')).invoices;
+    assert.deepEqual(originalTenantInvoices.map(item => item.id), ['legacy-1']);
+
+    await api('/api/auth/logout', { method: 'POST', body: {} });
+    const legacyPassword = 'Legacy-Owner-Password-123';
+    const legacySalt = '0123456789abcdef0123456789abcdef';
+    tables.facturapro_admin.push({
+        id: true,
+        username: 'oldadmin',
+        salt: legacySalt,
+        password_hash: (await scrypt(legacyPassword, legacySalt, 64)).toString('hex')
+    });
+    tables.facturapro_companies.push({ id: 'legacy-company', name: 'Empresa anterior' });
+    tables.facturapro_invoices.push({
+        id: 'preserved-legacy-invoice',
+        number: 'FAC-OLD',
+        empresa_id: 'legacy-company',
+        updated_at: '2026-01-01T00:00:00.000Z',
+        payload: { id: 'preserved-legacy-invoice', number: 'FAC-OLD' }
+    });
+    const legacyStatus = await api('/api/auth/status');
+    assert.deepEqual(legacyStatus, {
+        setupRequired: false,
+        migrationRequired: true,
+        authenticated: false
+    });
+    await api('/api/auth/migrate', {
+        method: 'POST',
+        body: {
+            username: 'oldadmin',
+            email: 'migrated-owner@example.test',
+            companyName: 'Empresa anterior actualizada',
+            password: legacyPassword
+        },
+        expected: 200
+    });
+    assert.deepEqual((await api('/api/invoices')).invoices.map(item => item.id), ['preserved-legacy-invoice']);
+    assert.equal(tables.facturapro_companies.find(company => company.id === 'legacy-company').name,
+        'Empresa anterior actualizada');
 });
