@@ -761,8 +761,23 @@ async function supabaseRequest(table, query = '', options = {}) {
     });
     const text = await response.text();
     if (!response.ok) {
-        console.error(`Supabase request failed (${response.status}) for ${options.method || 'GET'} ${table}.`);
-        const error = new Error('No se pudo completar la operación en Supabase.');
+        let providerCode = '';
+        try {
+            const providerError = JSON.parse(text);
+            if (typeof providerError?.code === 'string') providerCode = providerError.code;
+        } catch (parseError) {
+            if (!(parseError instanceof SyntaxError)) throw parseError;
+        }
+        console.error(
+            `Supabase request failed (${response.status}${providerCode ? ` ${providerCode}` : ''}) ` +
+            `for ${options.method || 'GET'} ${table}.`
+        );
+        const missingContractInvoiceSchema =
+            table === 'rpc/facturapro_next_contract_invoice_number' &&
+            (response.status === 404 || ['PGRST202', '42883', '42P01'].includes(providerCode));
+        const error = new Error(missingContractInvoiceSchema
+            ? 'Supabase no reconoce la función de correlativos de contrato. Ejecuta el archivo supabase/schema.sql actualizado en el SQL Editor de Supabase y vuelve a intentar.'
+            : 'No se pudo completar la operación en Supabase.');
         error.status = 503;
         throw error;
     }

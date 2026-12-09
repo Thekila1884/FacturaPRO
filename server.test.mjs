@@ -13,6 +13,7 @@ let applicationServer;
 let vercelHandler;
 let applicationHandler;
 let baseUrl;
+let missingInvoiceSequenceRpc = false;
 let cookie = '';
 let lastSetCookieHeader = '';
 const tables = {
@@ -170,6 +171,12 @@ function startSupabaseMock() {
                     return sendJson(response, 200, null);
                 }
                 if (procedure === 'facturapro_next_contract_invoice_number') {
+                    if (missingInvoiceSequenceRpc) {
+                        return sendJson(response, 404, {
+                            code: 'PGRST202',
+                            message: 'Function not found in schema cache'
+                        });
+                    }
                     const companyId = body.p_empresa_id;
                     const lastStored = invoiceSequences.get(companyId) || 0;
                     const highestExisting = tables.facturapro_invoices
@@ -965,6 +972,14 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         })).contract;
         const manualContractPath = `/api/contracts/${manualContract.id}`;
         await api(`${manualContractPath}/collection/start`, { method: 'POST' });
+        missingInvoiceSequenceRpc = true;
+        const schemaFailure = await api(`${manualContractPath}/invoices`, {
+            method: 'POST',
+            body: {},
+            expected: 503
+        });
+        missingInvoiceSequenceRpc = false;
+        assert.match(schemaFailure.error, /supabase\/schema\.sql actualizado/);
         const manualInvoiceResult = await api(`${manualContractPath}/invoices`, {
             method: 'POST',
             body: {}
