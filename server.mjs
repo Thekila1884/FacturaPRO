@@ -2565,6 +2565,27 @@ async function clearLoginFailures(attemptKey) {
     });
 }
 
+async function provisionCompanyAccount(companyName, email, plan = 'basic') {
+    if (!['basic', 'professional', 'enterprise'].includes(plan)) {
+        const error = new Error('El plan de la empresa no es válido.');
+        error.status = 400;
+        throw error;
+    }
+    const companyId = await createSupabaseCompany(companyName, plan);
+    let invitedUser;
+    try {
+        const inviteResult = await inviteSupabaseAuthUser(email);
+        invitedUser = inviteResult.user || inviteResult;
+        if (!invitedUser?.id) throw new Error('Supabase Auth no devolvió el identificador del usuario invitado.');
+        await addCompanyMembership(invitedUser.id, companyId, email, 'owner');
+    } catch (error) {
+        if (invitedUser?.id) await deleteSupabaseAuthUser(invitedUser.id);
+        await deleteCompany(companyId);
+        throw error;
+    }
+    return { company: { id: companyId, name: companyName, plan }, ownerEmail: email };
+}
+
 async function handleApi(request, response, url) {
     const method = request.method;
     const path = url.pathname;
@@ -2817,19 +2838,8 @@ async function handleApi(request, response, url) {
         if (companyName.length < 2 || companyName.length > 200) {
             return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
         }
-        const companyId = await createSupabaseCompany(companyName, plan);
-        let invitedUser;
-        try {
-            const inviteResult = await inviteSupabaseAuthUser(email);
-            invitedUser = inviteResult.user || inviteResult;
-            if (!invitedUser?.id) throw new Error('Supabase Auth no devolvió el identificador del usuario invitado.');
-            await addCompanyMembership(invitedUser.id, companyId, email, 'owner');
-        } catch (error) {
-            if (invitedUser?.id) await deleteSupabaseAuthUser(invitedUser.id);
-            await deleteCompany(companyId);
-            throw error;
-        }
-        return jsonResponse(response, 201, { company: { id: companyId, name: companyName, plan }, ownerEmail: email });
+        const result = await provisionCompanyAccount(companyName, email, plan);
+        return jsonResponse(response, 201, result);
     }
 
     if (method === 'GET' && path === '/api/contract-portal') {
@@ -2950,6 +2960,21 @@ async function handleApi(request, response, url) {
         requirePlatformAdmin(session);
         const companies = await supabaseRequest('facturapro_companies', 'select=id,name,plan&limit=1000');
         return jsonResponse(response, 200, { companies });
+    }
+    if (method === 'POST' && path === '/api/platform/companies') {
+        requirePlatformAdmin(session);
+        const body = await readJson(request);
+        const companyName = typeof body.name === 'string' ? body.name.trim() : '';
+        const ownerEmail = typeof body.ownerEmail === 'string' ? body.ownerEmail.trim().toLowerCase() : '';
+        const plan = ['basic', 'professional', 'enterprise'].includes(body.plan) ? body.plan : 'basic';
+        if (companyName.length < 2 || companyName.length > 200) {
+            return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail) || ownerEmail.length > 254) {
+            return jsonResponse(response, 400, { error: 'Ingresa un correo válido para el propietario.' });
+        }
+        const result = await provisionCompanyAccount(companyName, ownerEmail, plan);
+        return jsonResponse(response, 201, result);
     }
     const platformTokenRoute = path.match(/^\/api\/platform\/companies\/([^/]+)\/payment-token$/);
     if (method === 'POST' && platformTokenRoute) {
