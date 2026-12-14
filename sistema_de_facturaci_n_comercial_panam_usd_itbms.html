@@ -812,6 +812,19 @@
                     </div>
                 </div>
                 <div id="subscription-summary" class="mt-5"></div>
+                <div class="mt-4 rounded-xl border border-slate-200 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-sm font-bold text-slate-800">Conexión con Cenit</p>
+                        <span id="sub-cenit-state" class="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">Opcional</span>
+                    </div>
+                    <p class="mt-1 text-xs text-slate-500">Envía los pagos registrados aquí al portal central de Cenit para que el equipo de Vendors los vea en tiempo real.</p>
+                    <div class="mt-3 grid gap-3 sm:grid-cols-3">
+                        <label class="text-xs font-semibold text-slate-600">URL de Cenit<input id="sub-cenit-url" placeholder="https://tu-cenit.vercel.app" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">ID de empresa<input id="sub-cenit-company" placeholder="0000" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">Token de pagos<input id="sub-cenit-token" type="password" placeholder="Token generado en Cenit" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    </div>
+                    <button type="button" onclick="saveCenitSubscriptionConnection()" class="mt-3 rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Guardar conexión</button>
+                </div>
             </div>
 
             <div id="subscription-payment-panel" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
@@ -5025,6 +5038,58 @@
             return `facturapro-subscription:${currentCompany?.id || currentCompany?.name || 'empresa'}`;
         }
 
+        const CENIT_CONNECTION_KEY = 'facturapro-cenit-connection';
+
+        function loadCenitConnection() {
+            try {
+                const raw = localStorage.getItem(CENIT_CONNECTION_KEY);
+                if (!raw) return { url: '', companyId: '', token: '' };
+                const parsed = JSON.parse(raw);
+                return { url: parsed.url || '', companyId: parsed.companyId || '', token: parsed.token || '' };
+            } catch (error) {
+                return { url: '', companyId: '', token: '' };
+            }
+        }
+
+        function saveCenitSubscriptionConnection() {
+            const connection = {
+                url: document.getElementById('sub-cenit-url').value.trim().replace(/\/+$/, ''),
+                companyId: document.getElementById('sub-cenit-company').value.trim(),
+                token: document.getElementById('sub-cenit-token').value.trim()
+            };
+            try {
+                localStorage.setItem(CENIT_CONNECTION_KEY, JSON.stringify(connection));
+            } catch (error) {
+                showToast('No se pudo guardar la conexión con Cenit', 'error');
+                return;
+            }
+            renderCenitConnectionState();
+            showToast(connection.url && connection.companyId && connection.token
+                ? 'Conexión con Cenit guardada'
+                : 'Conexión con Cenit incompleta');
+        }
+
+        function renderCenitConnectionState() {
+            const connection = loadCenitConnection();
+            const state = document.getElementById('sub-cenit-state');
+            const configured = Boolean(connection.url && connection.companyId && connection.token);
+            if (state) {
+                state.textContent = configured ? 'Configurada' : 'Opcional';
+                state.className = configured
+                    ? 'rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700'
+                    : 'rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600';
+            }
+            const fields = {
+                'sub-cenit-url': connection.url,
+                'sub-cenit-company': connection.companyId,
+                'sub-cenit-token': connection.token
+            };
+            Object.entries(fields).forEach(([id, value]) => {
+                const input = document.getElementById(id);
+                if (input && !input.value) input.value = value;
+            });
+        }
+
         function subscriptionNextDue() {
             const date = new Date();
             date.setMonth(date.getMonth() + 1, 1);
@@ -5122,7 +5187,7 @@
                             <tr>
                                 <td class="py-2 pr-3 text-xs">${formatDateReadable(payment.paidAt)}</td>
                                 <td class="py-2 pr-3 text-xs font-semibold">${subscriptionMoney(payment.amount, payment.currency)}</td>
-                                <td class="py-2 pr-3 text-xs text-slate-500">${escapeHtml(payment.method || '—')}${payment.reference ? ` · ${escapeHtml(payment.reference)}` : ''}${payment.receiptName ? `<br><span class="text-[10px] text-slate-400">${escapeHtml(payment.receiptName)}</span>` : ''}</td>
+                                <td class="py-2 pr-3 text-xs text-slate-500">${escapeHtml(payment.method || '—')}${payment.reference ? ` · ${escapeHtml(payment.reference)}` : ''}${payment.receiptName ? `<br><span class="text-[10px] text-slate-400">${escapeHtml(payment.receiptName)}</span>` : ''}${payment.syncStatus && payment.syncStatus !== 'Local' ? `<br><span class="text-[10px] font-semibold ${payment.syncStatus === 'Enviado' ? 'text-emerald-600' : 'text-rose-600'}">${payment.syncStatus === 'Enviado' ? '✓ Enviado a Cenit' : '⚠ Error al enviar a Cenit'}</span>` : ''}</td>
                                 <td class="py-2 text-xs">${subscriptionBadge(payment.status, payment.status === 'Aprobado' ? 'green' : payment.status === 'Rechazado' ? 'red' : 'amber')}</td>
                             </tr>`).join('')}</tbody>
                     </table></div>`;
@@ -5139,6 +5204,7 @@
                             <p class="mt-1 line-clamp-2 text-xs text-slate-500">${escapeHtml(request.message)}</p>
                             <p class="mt-1.5 text-[10px] font-medium text-slate-400">${escapeHtml(request.type)}${request.requestedDate ? ` · fecha solicitada: ${formatDateReadable(request.requestedDate)}` : ''} · ${formatDateReadable(new Date(request.createdAt).toISOString().slice(0, 10))}</p>
                         </li>`).join('')}</ul>`;
+            renderCenitConnectionState();
         }
 
         function openSubscriptionPanel(panel, requestType = 'Consulta', planId = '') {
@@ -5169,7 +5235,7 @@
             document.getElementById('sub-req-date').required = isGrace;
         }
 
-        function submitSubscriptionPayment(event) {
+        async function submitSubscriptionPayment(event) {
             event.preventDefault();
             const amount = Number(document.getElementById('sub-pay-amount').value);
             const paidAt = document.getElementById('sub-pay-date').value;
@@ -5177,9 +5243,8 @@
                 showToast('Indica un monto y una fecha de pago válidos', 'error');
                 return;
             }
-            const state = loadSubscriptionState();
             const receipt = document.getElementById('sub-pay-receipt').files[0];
-            state.payments.unshift({
+            const payment = {
                 id: `pay-${Date.now()}`,
                 amount,
                 currency: document.getElementById('sub-pay-currency').value,
@@ -5189,13 +5254,46 @@
                 note: document.getElementById('sub-pay-note').value.trim(),
                 receiptName: receipt ? receipt.name : '',
                 status: 'Pendiente',
-                createdAt: Date.now()
-            });
+                createdAt: Date.now(),
+                syncStatus: 'Local'
+            };
+            const connection = loadCenitConnection();
+            if (connection.url && connection.companyId && connection.token) {
+                try {
+                    const response = await fetch(`${connection.url}/api/payment-intake`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            companyId: connection.companyId,
+                            token: connection.token,
+                            amount: payment.amount,
+                            currency: payment.currency,
+                            paidAt: payment.paidAt,
+                            method: payment.method,
+                            reference: payment.reference,
+                            note: payment.note,
+                            receiptName: payment.receiptName,
+                            source: 'FacturaPro',
+                            reportedByName: currentCompany?.name || ''
+                        })
+                    });
+                    const result = await response.json().catch(() => null);
+                    if (!response.ok) throw new Error(result?.error || 'No se pudo enviar el pago a Cenit');
+                    payment.syncStatus = 'Enviado';
+                } catch (error) {
+                    payment.syncStatus = 'Error';
+                    showToast(`Pago guardado localmente. ${error.message}`, 'error');
+                }
+            }
+            const state = loadSubscriptionState();
+            state.payments.unshift(payment);
             saveSubscriptionState(state);
             document.getElementById('subscription-payment-form').reset();
             renderSubscriptionPortal();
             closeSubscriptionPanel();
-            showToast('Pago registrado. Queda pendiente de verificación por Vendors, S.A.');
+            showToast(payment.syncStatus === 'Enviado'
+                ? 'Pago enviado a Cenit. Queda pendiente de verificación por Vendors, S.A.'
+                : 'Pago registrado. Queda pendiente de verificación por Vendors, S.A.');
         }
 
         function submitSubscriptionRequest(event) {
