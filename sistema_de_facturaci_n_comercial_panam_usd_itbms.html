@@ -5660,6 +5660,10 @@
             const pending = payments.filter(payment => payment.status === 'Pendiente');
             const total = payments.reduce((sum, payment) => sum + payment.amount, 0);
             const links = platformPaymentLinks.filter(link => link.companyId === company.id);
+            const contracts = platformServiceContracts.filter(contract => contract.companyId === company.id);
+            const companyInvoices = platformServiceInvoices.filter(invoice => invoice.companyId === company.id);
+            const pendingInvoices = companyInvoices.filter(invoice => invoice.status === 'Pendiente' || invoice.status === 'Vencida');
+            const pendingInvoiceTotal = pendingInvoices.reduce((sum, invoice) => sum + invoice.amount, 0);
             const field = (label, value, mono = false) => `<div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${label}</p><p class="mt-1 ${mono ? 'break-all font-mono text-xs' : 'text-sm font-semibold'} text-slate-700">${value}</p></div>`;
             container.innerHTML = `
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -5667,7 +5671,13 @@
                     ${field('Servicios vinculados', links.length ? links.map(link => escapeHtml(link.service)).join(', ') : 'Ninguno')}
                     ${field('Pagos reportados', `${payments.length} · ${formatUSD(total)}`)}
                     ${field('Pagos pendientes', String(pending.length))}
+                    ${field('Contratos de servicio', `${contracts.length} · ${contracts.filter(contract => contract.status === 'Activo').length} activo(s)`)}
+                    ${field('Facturas pendientes', `${pendingInvoices.length} · ${formatUSD(pendingInvoiceTotal)}`)}
                 </div>
+                ${contracts.length ? `<div class="mt-4 border-t border-slate-200 pt-4">
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Contratos de la empresa</p>
+                    <ul class="mt-2 grid gap-1.5">${contracts.map(contract => `<li class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600"><span>${escapeHtml(contract.title)} · ${escapeHtml(contract.app)}</span><span class="font-semibold ${contract.status === 'Activo' ? 'text-emerald-700' : contract.status === 'Cancelado' ? 'text-rose-700' : 'text-amber-700'}">${escapeHtml(contract.status)}</span></li>`).join('')}</ul>
+                </div>` : ''}
                 <div class="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-3">
                     <label class="text-xs font-semibold text-slate-600">Nombre de la empresa<input id="platform-edit-name" maxlength="200" value="${escapeHtml(company.name)}" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Plan<select id="platform-edit-plan" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">${[['basic', 'Básico'], ['professional', 'Profesional'], ['enterprise', 'Empresarial']].map(([value, label]) => `<option value="${value}" ${(company.plan || 'basic') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
