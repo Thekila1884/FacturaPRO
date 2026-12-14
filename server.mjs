@@ -1195,7 +1195,7 @@ async function getContractPortalData(token) {
 
 const paymentReportPrefix = 'payment-report:';
 const paymentIntegrationKey = 'payment-integration';
-const paymentIntakeAttempts = new Map();
+const paymentRateAttempts = new Map();
 
 function isPlatformAdmin(session) {
     return Boolean(session?.email) && platformAdminEmails.has(session.email.trim().toLowerCase());
@@ -1272,12 +1272,13 @@ async function savePaymentReport(companyId, report) {
     return id;
 }
 
-function paymentIntakeAllowed(ip) {
+function paymentRateAllowed(bucket, ip) {
     const now = Date.now();
-    const lastAttempt = paymentIntakeAttempts.get(ip) || 0;
+    const key = `${bucket}:${ip}`;
+    const lastAttempt = paymentRateAttempts.get(key) || 0;
     if (now - lastAttempt < 60_000) return false;
-    paymentIntakeAttempts.set(ip, now);
-    if (paymentIntakeAttempts.size > 5000) paymentIntakeAttempts.clear();
+    paymentRateAttempts.set(key, now);
+    if (paymentRateAttempts.size > 5000) paymentRateAttempts.clear();
     return true;
 }
 
@@ -2586,10 +2587,60 @@ async function provisionCompanyAccount(companyName, email, plan = 'basic') {
     return { company: { id: companyId, name: companyName, plan }, ownerEmail: email };
 }
 
+async function verifyPaymentIntegration(companyId, token) {
+    if (!token) {
+        const error = new Error('Token de integración requerido.');
+        error.status = 401;
+        throw error;
+    }
+    const integration = await getPaymentIntegration(companyId);
+    const expectedHash = typeof integration?.tokenHash === 'string' ? integration.tokenHash : '';
+    const providedHash = createHash('sha256').update(token).digest('hex');
+    const expectedBuffer = Buffer.from(expectedHash, 'hex');
+    const providedBuffer = Buffer.from(providedHash, 'hex');
+    if (expectedBuffer.length !== providedBuffer.length ||
+        !timingSafeEqual(expectedBuffer, providedBuffer)) {
+        const error = new Error('Token de integración no válido.');
+        error.status = 401;
+        throw error;
+    }
+    const companyRows = await supabaseRequest(
+        'facturapro_companies',
+        `select=id,name,plan&id=eq.${encodeURIComponent(companyId)}&limit=1`
+    );
+    if (!companyRows.length) {
+        const error = new Error('La empresa no existe.');
+        error.status = 404;
+        throw error;
+    }
+    return companyRows[0];
+}
+
+async function listPaymentLinks() {
+    const rows = [];
+    for (let offset = 0; ; offset += 1000) {
+        const page = await supabaseRequest(
+            'facturapro_settings',
+            `select=empresa_id,key,value&key=like.${encodeURIComponent('payment-link:%')}&limit=1000&offset=${offset}`
+        );
+        rows.push(...page);
+        if (page.length < 1000) break;
+    }
+    const companies = await supabaseRequest('facturapro_companies', 'select=id,name&limit=1000');
+    const companyNames = new Map(companies.map(company => [company.id, company.name]));
+    return rows.map(row => ({
+        companyId: row.empresa_id,
+        companyName: companyNames.get(row.empresa_id) || row.empresa_id,
+        service: typeof row.value?.service === 'string' ? row.value.service : String(row.key).slice('payment-link:'.length),
+        linkedAt: typeof row.value?.linkedAt === 'string' ? row.value.linkedAt : '',
+        lastSeenAt: typeof row.value?.lastSeenAt === 'string' ? row.value.lastSeenAt : ''
+    })).sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
+}
+
 async function handleApi(request, response, url) {
     const method = request.method;
     const path = url.pathname;
-    if (path === '/api/payment-intake') {
+    if (path === '/api/payment-intake' || path === '/api/payment-link') {
         response.setHeader('Access-Control-Allow-Origin', '*');
         response.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
         response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -2621,7 +2672,7 @@ async function handleApi(request, response, url) {
     }
     if ((method === 'POST' && ['/api/auth/setup', '/api/auth/migrate', '/api/auth/login'].includes(path)) ||
         (method === 'POST' && path === '/api/auth/logout') ||
-        (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && path.startsWith('/api/') && path !== '/api/payment-intake')) {
+        (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && path.startsWith('/api/') && path !== '/api/payment-intake' && path !== '/api/payment-link')) {
         checkOrigin(request);
     }
     if (method === 'POST' && path === '/api/auth/setup') {
@@ -2855,25 +2906,15 @@ async function handleApi(request, response, url) {
             return jsonResponse(response, 400, { error: 'ID de empresa no válido.' });
         }
         const token = typeof body.token === 'string' ? body.token.trim() : '';
-        if (!token) return jsonResponse(response, 401, { error: 'Token de integración requerido.' });
-        const integration = await getPaymentIntegration(companyId);
-        const expectedHash = typeof integration?.tokenHash === 'string' ? integration.tokenHash : '';
-        const providedHash = createHash('sha256').update(token).digest('hex');
-        const expectedBuffer = Buffer.from(expectedHash, 'hex');
-        const providedBuffer = Buffer.from(providedHash, 'hex');
-        if (expectedBuffer.length !== providedBuffer.length ||
-            !timingSafeEqual(expectedBuffer, providedBuffer)) {
-            return jsonResponse(response, 401, { error: 'Token de integración no válido.' });
+        try {
+            await verifyPaymentIntegration(companyId, token);
+        } catch (error) {
+            return jsonResponse(response, error.status || 401, { error: error.message });
         }
-        const companyRows = await supabaseRequest(
-            'facturapro_companies',
-            `select=id&id=eq.${encodeURIComponent(companyId)}&limit=1`
-        );
-        if (!companyRows.length) return jsonResponse(response, 404, { error: 'La empresa no existe.' });
         const forwarded = typeof request.headers['x-forwarded-for'] === 'string'
             ? request.headers['x-forwarded-for'].split(',')[0].trim()
             : '';
-        if (!paymentIntakeAllowed(forwarded || request.socket?.remoteAddress || 'unknown')) {
+        if (!paymentRateAllowed('intake', forwarded || request.socket?.remoteAddress || 'unknown')) {
             return jsonResponse(response, 429, { error: 'Espera un minuto antes de enviar otro pago.' });
         }
         const amount = Number(body.amount);
@@ -2899,6 +2940,47 @@ async function handleApi(request, response, url) {
             createdAt: new Date().toISOString()
         });
         return jsonResponse(response, 201, { id, status: 'Pendiente' });
+    }
+    if (method === 'POST' && path === '/api/payment-link') {
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId.trim() : '';
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(companyId)) {
+            return jsonResponse(response, 400, { error: 'ID de empresa no válido.' });
+        }
+        const token = typeof body.token === 'string' ? body.token.trim() : '';
+        const service = typeof body.service === 'string' && body.service.trim()
+            ? body.service.trim().slice(0, 40)
+            : 'Servicio externo';
+        let company;
+        try {
+            company = await verifyPaymentIntegration(companyId, token);
+        } catch (error) {
+            return jsonResponse(response, error.status || 401, { error: error.message });
+        }
+        const forwarded = typeof request.headers['x-forwarded-for'] === 'string'
+            ? request.headers['x-forwarded-for'].split(',')[0].trim()
+            : '';
+        if (!paymentRateAllowed('link', forwarded || request.socket?.remoteAddress || 'unknown')) {
+            return jsonResponse(response, 429, { error: 'Espera un minuto antes de vincular otro servicio.' });
+        }
+        const linkKey = `payment-link:${service}`;
+        const existingRows = await supabaseRequest(
+            'facturapro_settings',
+            `select=value&empresa_id=eq.${encodeURIComponent(companyId)}&key=eq.${encodeURIComponent(linkKey)}&limit=1`
+        );
+        const linkedAt = typeof existingRows[0]?.value?.linkedAt === 'string'
+            ? existingRows[0].value.linkedAt
+            : new Date().toISOString();
+        await companyRequest({ companyId, system: true }, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: { key: linkKey, value: { service, linkedAt, lastSeenAt: new Date().toISOString() } }
+        });
+        return jsonResponse(response, 200, {
+            linked: true,
+            service,
+            company: { id: company.id, name: company.name, plan: company.plan || 'basic' }
+        });
     }
 
     const session = await getSupabaseSession(request, response);
@@ -2954,7 +3036,8 @@ async function handleApi(request, response, url) {
     }
     if (method === 'GET' && path === '/api/platform/payments') {
         requirePlatformAdmin(session);
-        return jsonResponse(response, 200, { payments: await listPaymentReports() });
+        const [payments, links] = await Promise.all([listPaymentReports(), listPaymentLinks()]);
+        return jsonResponse(response, 200, { payments, links });
     }
     if (method === 'GET' && path === '/api/platform/companies') {
         requirePlatformAdmin(session);

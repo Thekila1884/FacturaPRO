@@ -5512,6 +5512,7 @@
         // =========================================================================
         let platformPaymentReports = [];
         let platformPaymentCompanies = [];
+        let platformPaymentLinks = [];
 
         function renderPlatformPaymentsSection() {
             const section = document.getElementById('platform-payments-section');
@@ -5530,6 +5531,7 @@
                 ]);
                 platformPaymentReports = paymentsData.payments;
                 platformPaymentCompanies = companiesData.companies;
+                platformPaymentLinks = Array.isArray(paymentsData.links) ? paymentsData.links : [];
                 renderPlatformPayments();
             } catch (error) {
                 if (container) {
@@ -5561,11 +5563,8 @@
             if (selectedCompany) companySelect.value = selectedCompany;
 
             const container = document.getElementById('platform-payments-table');
-            if (!platformPaymentReports.length) {
-                container.innerHTML = '<p class="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Aún no hay pagos reportados por otros servicios.</p>';
-                return;
-            }
-            container.innerHTML = `<div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[900px] text-left text-sm">
+            const paymentsHtml = platformPaymentReports.length
+                ? `<div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[900px] text-left text-sm">
                 <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Empresa</th><th class="px-3 py-2">Fecha pago</th><th class="px-3 py-2">Monto</th><th class="px-3 py-2">Método / referencia</th><th class="px-3 py-2">Origen</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2 text-right">Acciones</th></tr></thead>
                 <tbody class="divide-y divide-slate-100">${platformPaymentReports.map(payment => `<tr>
                     <td class="px-3 py-3"><strong class="text-slate-800">${escapeHtml(payment.companyName)}</strong><br><small class="text-slate-400">${escapeHtml(payment.companyId)}</small></td>
@@ -5578,7 +5577,23 @@
                         ? `<div class="flex justify-end gap-1.5"><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Aprobado')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Aprobar</button><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Rechazado')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Rechazar</button></div>`
                         : '<small class="text-slate-400">Revisado</small>'}</td>
                 </tr>`).join('')}</tbody>
-            </table></div>`;
+            </table></div>`
+                : '<p class="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Aún no hay pagos reportados por otros servicios.</p>';
+            const linksHtml = platformPaymentLinks.length
+                ? `<div class="mt-4">
+                    <p class="text-sm font-bold text-slate-800">Servicios vinculados</p>
+                    <div class="mt-2 overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[620px] text-left text-sm">
+                        <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Empresa</th><th class="px-3 py-2">Servicio</th><th class="px-3 py-2">Vinculado</th><th class="px-3 py-2">Última conexión</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">${platformPaymentLinks.map(link => `<tr>
+                            <td class="px-3 py-2 text-xs"><strong class="text-slate-800">${escapeHtml(link.companyName)}</strong><br><small class="text-slate-400">${escapeHtml(link.companyId)}</small></td>
+                            <td class="px-3 py-2 text-xs text-slate-600">${escapeHtml(link.service)}</td>
+                            <td class="px-3 py-2 text-xs text-slate-500">${link.linkedAt ? formatDateReadable(link.linkedAt.slice(0, 10)) : '—'}</td>
+                            <td class="px-3 py-2 text-xs text-slate-500">${link.lastSeenAt ? formatDateReadable(link.lastSeenAt.slice(0, 10)) : '—'}</td>
+                        </tr>`).join('')}</tbody>
+                    </table></div>
+                </div>`
+                : '';
+            container.innerHTML = paymentsHtml + linksHtml;
         }
 
         async function generatePlatformPaymentToken() {

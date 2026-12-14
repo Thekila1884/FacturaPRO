@@ -545,6 +545,23 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         body: JSON.stringify({ companyId: platformCompanyId, token: 'incorrecto', amount: 10, paidAt: '2026-12-13' })
     });
     assert.equal(rejectedIntake.status, 401);
+    const linkResponse = await fetch(`${baseUrl}/api/payment-link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId: platformCompanyId, token: integrationToken, service: 'Nexo' })
+    });
+    assert.equal(linkResponse.status, 200);
+    const linkedCompany = await linkResponse.json();
+    assert.equal(linkedCompany.company.name, 'Empresa inicial');
+    assert.equal(linkedCompany.service, 'Nexo');
+    const paymentLinks = (await api('/api/platform/payments')).links;
+    assert.ok(paymentLinks.some(item => item.companyId === platformCompanyId && item.service === 'Nexo'));
+    const rejectedLink = await fetch(`${baseUrl}/api/payment-link`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId: platformCompanyId, token: 'incorrecto', service: 'Nexo' })
+    });
+    assert.equal(rejectedLink.status, 401);
     const unauthorizedUser = {
         id: '99999999-0000-4000-8000-000000000001',
         email: 'not-allowed@example.test'
