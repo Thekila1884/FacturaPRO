@@ -568,6 +568,13 @@
                     <span>Equipo</span>
                 </button>
             </div>
+            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Sistema</p>
+            <div class="space-y-1">
+                <button id="tab-btn-improvements" onclick="switchTab('improvements')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="sparkles" class="h-4 w-4"></i>
+                    <span>Mejoras</span>
+                </button>
+            </div>
         </nav>
         <div class="border-t border-slate-800 px-4 py-3">
             <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Vendors, S.A.</p>
@@ -1395,6 +1402,46 @@
                     </table>
                 </div>
                 <p id="contract-invoice-history-empty" class="hidden p-8 text-center text-sm text-slate-500">Todavía no se han generado facturas para contratos.</p>
+            </section>
+        </section>
+
+        <section id="mejoras-view" class="hidden space-y-6">
+            <div class="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-cyan-900 p-7 text-white shadow-lg sm:p-10">
+                <p class="text-xs font-bold uppercase tracking-[0.2em] text-cyan-300">Registro de cambios</p>
+                <h1 class="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">Mejoras</h1>
+                <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">Actualizaciones realizadas, detalle técnico y estado de publicación de cada commit.</p>
+            </div>
+
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Commits registrados</p><p id="improvements-total" class="mt-1 text-3xl font-extrabold text-slate-900">0</p></div>
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Funciones</p><p id="improvements-features" class="mt-1 text-3xl font-extrabold text-emerald-600">0</p></div>
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Correcciones</p><p id="improvements-fixes" class="mt-1 text-3xl font-extrabold text-amber-600">0</p></div>
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Última actualización</p><p id="improvements-latest" class="mt-1 text-sm font-bold text-slate-900">—</p></div>
+            </div>
+
+            <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div class="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 md:w-96">
+                    <i data-lucide="search" class="h-4 w-4 text-slate-400"></i>
+                    <input id="improvements-search" oninput="renderImprovements()" placeholder="Buscar commit, módulo o detalle…" class="w-full bg-transparent text-sm outline-none">
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="exportImprovementsCsv()" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i data-lucide="download" class="h-4 w-4"></i> CSV</button>
+                    <button type="button" data-improvements-filter="all" onclick="setImprovementsFilter('all')" class="rounded-xl border border-blue-600 bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition-colors">Todos</button>
+                    <button type="button" data-improvements-filter="feat" onclick="setImprovementsFilter('feat')" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50">Funciones</button>
+                    <button type="button" data-improvements-filter="fix" onclick="setImprovementsFilter('fix')" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50">Correcciones</button>
+                </div>
+            </div>
+
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[820px] text-left text-sm">
+                        <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
+                            <tr><th class="px-5 py-3">Commit / fecha</th><th class="px-5 py-3">Actualización detallada</th><th class="px-5 py-3">Push</th><th class="px-5 py-3 text-right">Fuente</th></tr>
+                        </thead>
+                        <tbody id="improvements-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <p id="improvements-empty" class="hidden p-10 text-center text-slate-500">No hay actualizaciones que coincidan con la búsqueda.</p>
             </section>
         </section>
 
@@ -5370,6 +5417,87 @@
         }
 
         // =========================================================================
+        // REGISTRO DE MEJORAS
+        // =========================================================================
+        const IMPROVEMENTS_REPO = 'https://github.com/Thekila1884/FacturaPRO/commit/';
+        const IMPROVEMENTS = [
+            { hash: 'e950d63', dateTime: '2026-12-14T15:32:06-05:00', type: 'feat', title: 'Módulos en barra lateral agrupada', detail: 'La navegación pasa a una barra lateral con grupos Principal, Comercial y Administración, menú móvil deslizable y módulo activo resaltado.', area: 'Interfaz / Navegación' },
+            { hash: '6661d7c', dateTime: '2026-12-13T23:05:33-05:00', type: 'feat', title: 'Centro de pagos de clientes y acceso SaaS más amigable', detail: 'Se agrega el panel de pagos de todas las empresas, tokens de integración y aprobación de pagos; el login deja de estar limitado a una lista fija de correos.', area: 'Pagos / Autenticación' },
+            { hash: '01f8a1e', dateTime: '2026-12-13T22:33:33-05:00', type: 'feat', title: 'Envío de contratos por correo y portal de facturas del cliente', detail: 'Cada contrato puede enviarse por email y compartirse con un enlace privado donde el cliente ve su contrato y sus facturas.', area: 'Contratos / Correo' },
+            { hash: 'c6ceed1', dateTime: '2026-12-13T20:08:19-05:00', type: 'feat', title: 'Portal de pagos conectado al centro de cobros', detail: 'El portal de suscripción permite registrar pagos y solicitar cambios de plan o prórrogas desde el panel.', area: 'Pagos' },
+            { hash: '101fb74', dateTime: '2026-12-13T19:10:49-05:00', type: 'feat', title: 'Planes y portal de pagos en el panel', detail: 'La presentación muestra los planes y el panel incorpora el portal para registrar pagos mensuales.', area: 'Presentación / Pagos' },
+            { hash: 'd56413b', dateTime: '2026-12-08T21:31:15-05:00', type: 'fix', title: 'Mensaje claro cuando falta el esquema de facturas de contrato', detail: 'La API explica qué archivo SQL ejecutar en Supabase cuando no reconoce la función de correlativos de contrato.', area: 'Contratos / Diagnóstico' },
+            { hash: 'd545a27', dateTime: '2026-12-08T16:12:04-05:00', type: 'feat', title: 'Automatización de cobros y reportes mejorados', detail: 'Se mejora la generación automática de facturas de contrato y los reportes de facturación.', area: 'Contratos / Reportes' },
+            { hash: 'a253568', dateTime: '2026-12-08T12:06:00-05:00', type: 'feat', title: 'Detalles de pago en facturas de contrato', detail: 'Las facturas de contrato muestran las instrucciones de pago configuradas para cada método.', area: 'Facturación / Pagos' },
+            { hash: 'f5171dd', dateTime: '2026-12-08T10:46:25-05:00', type: 'feat', title: 'Invitaciones de colaboradores', detail: 'Se restauran las invitaciones por correo para sumar usuarios a la empresa con roles.', area: 'Equipo / Autenticación' }
+        ];
+        let improvementsFilter = 'all';
+
+        function formatImprovementDate(dateTime) {
+            return `${dateTime.slice(0, 10)} ${dateTime.slice(11, 19)} (UTC${dateTime.slice(19)})`;
+        }
+
+        function visibleImprovements() {
+            const term = document.getElementById('improvements-search')?.value.trim().toLowerCase() || '';
+            return IMPROVEMENTS.filter(item =>
+                (improvementsFilter === 'all' || item.type === improvementsFilter) &&
+                (!term || `${item.hash} ${item.title} ${item.detail} ${item.area}`.toLowerCase().includes(term))
+            );
+        }
+
+        function renderImprovements() {
+            const tbody = document.getElementById('improvements-tbody');
+            if (!tbody) return;
+            const visible = visibleImprovements();
+            document.getElementById('improvements-total').textContent = IMPROVEMENTS.length;
+            document.getElementById('improvements-features').textContent = IMPROVEMENTS.filter(item => item.type === 'feat').length;
+            document.getElementById('improvements-fixes').textContent = IMPROVEMENTS.filter(item => item.type === 'fix').length;
+            document.getElementById('improvements-latest').textContent = formatImprovementDate(IMPROVEMENTS[0].dateTime);
+            document.getElementById('improvements-empty').classList.toggle('hidden', visible.length > 0);
+            tbody.innerHTML = visible.map(item => `
+                <tr class="align-top transition-colors hover:bg-slate-50">
+                    <td class="px-5 py-4">
+                        <a href="${IMPROVEMENTS_REPO}${item.hash}" target="_blank" rel="noreferrer" class="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-blue-600 hover:underline"><i data-lucide="git-commit-horizontal" class="h-3.5 w-3.5"></i>${item.hash}</a>
+                        <div class="mt-1 whitespace-nowrap text-xs text-slate-500">${formatImprovementDate(item.dateTime)}</div>
+                    </td>
+                    <td class="max-w-xl px-5 py-4">
+                        <div class="mb-1 flex flex-wrap items-center gap-2">
+                            <span class="rounded px-2 py-0.5 text-[10px] font-bold uppercase ${item.type === 'feat' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${item.type}</span>
+                            <span class="font-semibold text-slate-800">${escapeHtml(item.title)}</span>
+                        </div>
+                        <p class="leading-6 text-slate-600">${escapeHtml(item.detail)}</p>
+                        <p class="mt-2 text-xs font-medium text-slate-500">Área: ${escapeHtml(item.area)}</p>
+                    </td>
+                    <td class="px-5 py-4">
+                        <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"><i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i> Publicado</span>
+                        <div class="mt-2 whitespace-nowrap text-xs text-slate-500">origin/main</div>
+                    </td>
+                    <td class="px-5 py-4 text-right"><a href="${IMPROVEMENTS_REPO}${item.hash}" target="_blank" rel="noreferrer" title="Ver commit en GitHub" class="inline-flex rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-600"><i data-lucide="external-link" class="h-4 w-4"></i></a></td>
+                </tr>`).join('');
+            lucide.createIcons();
+        }
+
+        function setImprovementsFilter(value) {
+            improvementsFilter = value;
+            document.querySelectorAll('[data-improvements-filter]').forEach(button => {
+                const active = button.dataset.improvementsFilter === value;
+                button.className = `rounded-xl border px-3 py-2 text-sm font-semibold transition-colors ${active ? 'border-blue-600 bg-blue-600 text-white' : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-50'}`;
+            });
+            renderImprovements();
+        }
+
+        function exportImprovementsCsv() {
+            const rows = visibleImprovements().map(item => [item.hash, formatImprovementDate(item.dateTime), item.type === 'feat' ? 'Función' : 'Corrección', item.title, item.detail, item.area, `${IMPROVEMENTS_REPO}${item.hash}`]);
+            const csv = [['Commit', 'Fecha y hora', 'Tipo', 'Título', 'Detalle', 'Área', 'Fuente'], ...rows]
+                .map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv' }));
+            link.download = `mejoras-facturapro-${getTodayISO()}.csv`;
+            link.click();
+        }
+
+        // =========================================================================
         // PAGOS DE CLIENTES (PLATAFORMA)
         // =========================================================================
         let platformPaymentReports = [];
@@ -5520,7 +5648,8 @@
                 payments: document.getElementById('payments-view'),
                 contracts: document.getElementById('contracts-view'),
                 plans: document.getElementById('plans-view'),
-                team: document.getElementById('team-view')
+                team: document.getElementById('team-view'),
+                improvements: document.getElementById('mejoras-view')
             };
             const buttons = {
                 home: document.getElementById('tab-btn-home'),
@@ -5532,7 +5661,8 @@
                 payments: document.getElementById('tab-btn-payments'),
                 contracts: document.getElementById('tab-btn-contracts'),
                 plans: document.getElementById('tab-btn-plans'),
-                team: document.getElementById('tab-btn-team')
+                team: document.getElementById('tab-btn-team'),
+                improvements: document.getElementById('tab-btn-improvements')
             };
             const activeClasses = 'flex w-full items-center gap-3 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors';
             const inactiveClasses = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white';
@@ -5565,6 +5695,8 @@
                 renderSubscriptionPortal();
             } else if (tabName === 'payments') {
                 renderPlatformPaymentsSection();
+            } else if (tabName === 'improvements') {
+                renderImprovements();
             }
             toggleAppSidebar(false);
             lucide.createIcons();

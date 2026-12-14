@@ -55,7 +55,7 @@ test('plans module shows the three monthly plans and is reachable from navigatio
             .flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );
     elements['header-print-button'] = makeElement();
-    ['app-sidebar', 'app-sidebar-backdrop'].forEach(id => { elements[id] = makeElement(); });
+    ['app-sidebar', 'app-sidebar-backdrop', 'mejoras-view', 'tab-btn-improvements'].forEach(id => { elements[id] = makeElement(); });
     [
         'subscription-summary', 'subscription-total', 'subscription-payment-history',
         'subscription-request-list', 'sub-cenit-state', 'sub-cenit-url',
@@ -88,7 +88,7 @@ test('tab navigation returns to login when the session is not authorized', async
     const elements = Object.fromEntries(
         names.flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );
-    for (const id of ['auth-view', 'app-header', 'main-workspace', 'header-print-button']) {
+    for (const id of ['auth-view', 'app-header', 'main-workspace', 'header-print-button', 'mejoras-view', 'tab-btn-improvements']) {
         elements[id] = makeElement();
     }
     const context = createAppContext(elements);
