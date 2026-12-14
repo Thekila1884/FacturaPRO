@@ -120,10 +120,10 @@ test('contract invoices expose bill-to guide and selectable payment instructions
     assert.match(inlineScript, /document\.getElementById\('contract-payment-method'\)\.value = contract\.paymentMethod \|\| ''/);
 });
 
-test('login is prefilled with the owner email but accepts invited collaborator emails', () => {
-    assert.match(
+test('login is not locked to the owner email and accepts invited collaborator emails', () => {
+    assert.doesNotMatch(
         html,
-        /id="auth-username"[^>]*value="Emanuel\.cedeno@vendedores\.site"(?! readonly)/
+        /id="auth-username"[^>]*value="/
     );
     assert.match(
         html,

@@ -27,7 +27,13 @@ const sessionDurationMs = 8 * 60 * 60 * 1000;
 const configuredSetupToken = process.env.FACTURAPRO_SETUP_TOKEN;
 const provisioningToken = process.env.FACTURAPRO_PROVISIONING_TOKEN || '';
 const allowedLoginEmails = new Set(
-    (process.env.FACTURAPRO_ALLOWED_EMAILS || 'Emanuel.cedeno@vendedores.site')
+    (process.env.FACTURAPRO_ALLOWED_EMAILS || '')
+        .split(',')
+        .map(email => email.trim().toLowerCase())
+        .filter(Boolean)
+);
+const platformAdminEmails = new Set(
+    (process.env.FACTURAPRO_PLATFORM_EMAILS || 'Emanuel.cedeno@vendedores.site')
         .split(',')
         .map(email => email.trim().toLowerCase())
         .filter(Boolean)
@@ -229,6 +235,7 @@ async function getSupabaseSession(request, response) {
 }
 
 function isAllowedLoginEmail(email) {
+    if (allowedLoginEmails.size === 0) return true;
     return typeof email === 'string' &&
         allowedLoginEmails.has(email.trim().toLowerCase());
 }
@@ -1184,6 +1191,94 @@ async function getContractPortalData(token) {
             }))
             .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     };
+}
+
+const paymentReportPrefix = 'payment-report:';
+const paymentIntegrationKey = 'payment-integration';
+const paymentIntakeAttempts = new Map();
+
+function isPlatformAdmin(session) {
+    return Boolean(session?.email) && platformAdminEmails.has(session.email.trim().toLowerCase());
+}
+
+function requirePlatformAdmin(session) {
+    if (!isPlatformAdmin(session)) {
+        const error = new Error('Solo la administración de la plataforma puede gestionar los pagos de clientes.');
+        error.status = 403;
+        throw error;
+    }
+}
+
+function normalizePaymentReport(id, companyId, companyName, value) {
+    const report = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    return {
+        id,
+        companyId,
+        companyName,
+        amount: Number(report.amount) || 0,
+        currency: typeof report.currency === 'string' ? report.currency : 'USD',
+        paidAt: typeof report.paidAt === 'string' ? report.paidAt : '',
+        method: typeof report.method === 'string' ? report.method : '',
+        reference: typeof report.reference === 'string' ? report.reference : '',
+        note: typeof report.note === 'string' ? report.note : '',
+        receiptName: typeof report.receiptName === 'string' ? report.receiptName : '',
+        source: typeof report.source === 'string' ? report.source : 'Externo',
+        reportedByName: typeof report.reportedByName === 'string' ? report.reportedByName : '',
+        status: ['Pendiente', 'Aprobado', 'Rechazado'].includes(report.status) ? report.status : 'Pendiente',
+        createdAt: typeof report.createdAt === 'string' ? report.createdAt : '',
+        reviewedAt: typeof report.reviewedAt === 'string' ? report.reviewedAt : '',
+        reviewedBy: typeof report.reviewedBy === 'string' ? report.reviewedBy : '',
+        reviewNote: typeof report.reviewNote === 'string' ? report.reviewNote : ''
+    };
+}
+
+async function listPaymentReports() {
+    const rows = [];
+    for (let offset = 0; ; offset += 1000) {
+        const page = await supabaseRequest(
+            'facturapro_settings',
+            `select=empresa_id,key,value&key=like.${encodeURIComponent(`${paymentReportPrefix}%`)}&limit=1000&offset=${offset}`
+        );
+        rows.push(...page);
+        if (page.length < 1000) break;
+    }
+    const companies = await supabaseRequest('facturapro_companies', 'select=id,name&limit=1000');
+    const companyNames = new Map(companies.map(company => [company.id, company.name]));
+    return rows
+        .map(row => normalizePaymentReport(
+            String(row.key).slice(paymentReportPrefix.length),
+            row.empresa_id,
+            companyNames.get(row.empresa_id) || row.empresa_id,
+            row.value
+        ))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+async function getPaymentIntegration(companyId) {
+    const rows = await supabaseRequest(
+        'facturapro_settings',
+        `select=value&empresa_id=eq.${encodeURIComponent(companyId)}&key=eq.${paymentIntegrationKey}&limit=1`
+    );
+    return rows[0]?.value || null;
+}
+
+async function savePaymentReport(companyId, report) {
+    const id = randomBytes(12).toString('hex');
+    await companyRequest({ companyId, system: true }, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        body: { key: `${paymentReportPrefix}${id}`, value: report }
+    });
+    return id;
+}
+
+function paymentIntakeAllowed(ip) {
+    const now = Date.now();
+    const lastAttempt = paymentIntakeAttempts.get(ip) || 0;
+    if (now - lastAttempt < 60_000) return false;
+    paymentIntakeAttempts.set(ip, now);
+    if (paymentIntakeAttempts.size > 5000) paymentIntakeAttempts.clear();
+    return true;
 }
 
 function getNextChargeDueDate(contract, charges) {
@@ -2473,6 +2568,16 @@ async function clearLoginFailures(attemptKey) {
 async function handleApi(request, response, url) {
     const method = request.method;
     const path = url.pathname;
+    if (path === '/api/payment-intake') {
+        response.setHeader('Access-Control-Allow-Origin', '*');
+        response.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+        response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+        if (method === 'OPTIONS') {
+            response.statusCode = 204;
+            response.end();
+            return;
+        }
+    }
     if (method === 'GET' && path === '/api/auth/status') {
         const [admin, session, companies, legacyCompany, legacyOwners] = await Promise.all([
             getAdmin(),
@@ -2495,7 +2600,7 @@ async function handleApi(request, response, url) {
     }
     if ((method === 'POST' && ['/api/auth/setup', '/api/auth/migrate', '/api/auth/login'].includes(path)) ||
         (method === 'POST' && path === '/api/auth/logout') ||
-        (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && path.startsWith('/api/'))) {
+        (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && path.startsWith('/api/') && path !== '/api/payment-intake')) {
         checkOrigin(request);
     }
     if (method === 'POST' && path === '/api/auth/setup') {
@@ -2733,6 +2838,58 @@ async function handleApi(request, response, url) {
         if (!data) return jsonResponse(response, 404, { error: 'El enlace del contrato no es válido o expiró.' });
         return jsonResponse(response, 200, data);
     }
+    if (method === 'POST' && path === '/api/payment-intake') {
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId.trim() : '';
+        if (!/^[A-Za-z0-9_-]{1,64}$/.test(companyId)) {
+            return jsonResponse(response, 400, { error: 'ID de empresa no válido.' });
+        }
+        const token = typeof body.token === 'string' ? body.token.trim() : '';
+        if (!token) return jsonResponse(response, 401, { error: 'Token de integración requerido.' });
+        const integration = await getPaymentIntegration(companyId);
+        const expectedHash = typeof integration?.tokenHash === 'string' ? integration.tokenHash : '';
+        const providedHash = createHash('sha256').update(token).digest('hex');
+        const expectedBuffer = Buffer.from(expectedHash, 'hex');
+        const providedBuffer = Buffer.from(providedHash, 'hex');
+        if (expectedBuffer.length !== providedBuffer.length ||
+            !timingSafeEqual(expectedBuffer, providedBuffer)) {
+            return jsonResponse(response, 401, { error: 'Token de integración no válido.' });
+        }
+        const companyRows = await supabaseRequest(
+            'facturapro_companies',
+            `select=id&id=eq.${encodeURIComponent(companyId)}&limit=1`
+        );
+        if (!companyRows.length) return jsonResponse(response, 404, { error: 'La empresa no existe.' });
+        const forwarded = typeof request.headers['x-forwarded-for'] === 'string'
+            ? request.headers['x-forwarded-for'].split(',')[0].trim()
+            : '';
+        if (!paymentIntakeAllowed(forwarded || request.socket?.remoteAddress || 'unknown')) {
+            return jsonResponse(response, 429, { error: 'Espera un minuto antes de enviar otro pago.' });
+        }
+        const amount = Number(body.amount);
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+            return jsonResponse(response, 400, { error: 'El monto del pago no es válido.' });
+        }
+        const paidAt = typeof body.paidAt === 'string' ? body.paidAt.trim() : '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(paidAt)) {
+            return jsonResponse(response, 400, { error: 'La fecha del pago no es válida.' });
+        }
+        const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+        const id = await savePaymentReport(companyId, {
+            amount,
+            currency: ['USD', 'COP', 'MXN', 'EUR'].includes(body.currency) ? body.currency : 'USD',
+            paidAt,
+            method: clean(body.method, 40) || 'Otro',
+            reference: clean(body.reference, 80),
+            note: clean(body.note, 160),
+            receiptName: clean(body.receiptName, 255),
+            source: clean(body.source, 40) || 'Sistema externo',
+            reportedByName: clean(body.reportedByName, 120),
+            status: 'Pendiente',
+            createdAt: new Date().toISOString()
+        });
+        return jsonResponse(response, 201, { id, status: 'Pendiente' });
+    }
 
     const session = await getSupabaseSession(request, response);
     if (!session) return jsonResponse(response, 401, { error: 'Inicia sesión para continuar.' });
@@ -2785,6 +2942,68 @@ async function handleApi(request, response, url) {
         await addCompanyMembership(invitedUser.id, session.companyId, email, 'member');
         return jsonResponse(response, 201, { invitation: { email, role: 'member' } });
     }
+    if (method === 'GET' && path === '/api/platform/payments') {
+        requirePlatformAdmin(session);
+        return jsonResponse(response, 200, { payments: await listPaymentReports() });
+    }
+    if (method === 'GET' && path === '/api/platform/companies') {
+        requirePlatformAdmin(session);
+        const companies = await supabaseRequest('facturapro_companies', 'select=id,name,plan&limit=1000');
+        return jsonResponse(response, 200, { companies });
+    }
+    const platformTokenRoute = path.match(/^\/api\/platform\/companies\/([^/]+)\/payment-token$/);
+    if (method === 'POST' && platformTokenRoute) {
+        requirePlatformAdmin(session);
+        const companyId = decodeURIComponent(platformTokenRoute[1]);
+        const companyRows = await supabaseRequest(
+            'facturapro_companies',
+            `select=id&id=eq.${encodeURIComponent(companyId)}&limit=1`
+        );
+        if (!companyRows.length) return jsonResponse(response, 404, { error: 'No se encontró la empresa.' });
+        const token = randomBytes(24).toString('base64url');
+        const tokenHash = createHash('sha256').update(token).digest('hex');
+        await companyRequest({ companyId, system: true }, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: {
+                key: paymentIntegrationKey,
+                value: { tokenHash, updatedAt: new Date().toISOString(), updatedBy: session.email }
+            }
+        });
+        return jsonResponse(response, 201, { token });
+    }
+    const platformReviewRoute = path.match(/^\/api\/platform\/payments\/([^/]+)\/review$/);
+    if (method === 'POST' && platformReviewRoute) {
+        requirePlatformAdmin(session);
+        const reportId = decodeURIComponent(platformReviewRoute[1]);
+        if (!/^[a-f0-9]{24}$/.test(reportId)) return jsonResponse(response, 400, { error: 'Pago no válido.' });
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId : '';
+        const status = body.status === 'Aprobado' || body.status === 'Rechazado' ? body.status : '';
+        const reviewNote = typeof body.note === 'string' ? body.note.trim().slice(0, 500) : '';
+        if (!companyId || !status) {
+            return jsonResponse(response, 400, { error: 'Indica la empresa y el estado del pago.' });
+        }
+        const reportKey = `${paymentReportPrefix}${reportId}`;
+        const rows = await supabaseRequest(
+            'facturapro_settings',
+            `select=key,value&empresa_id=eq.${encodeURIComponent(companyId)}&key=eq.${encodeURIComponent(reportKey)}&limit=1`
+        );
+        if (!rows.length) return jsonResponse(response, 404, { error: 'No se encontró el pago.' });
+        const value = {
+            ...(rows[0].value && typeof rows[0].value === 'object' ? rows[0].value : {}),
+            status,
+            reviewNote,
+            reviewedAt: new Date().toISOString(),
+            reviewedBy: session.email
+        };
+        await companyRequest({ companyId, system: true }, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: { key: reportKey, value }
+        });
+        return jsonResponse(response, 200, { payment: { ...normalizePaymentReport(reportId, companyId, '', value) } });
+    }
     if (method === 'GET' && path === '/api/bootstrap') {
         const [issuer, invoices, contracts] = await Promise.all([
             getIssuer(session),
@@ -2797,7 +3016,8 @@ async function handleApi(request, response, url) {
             issuer,
             invoices: invoicesWithReminders,
             resendConfigured,
-            company: { id: session.companyId, plan: session.plan, role: session.role }
+            company: { id: session.companyId, plan: session.plan, role: session.role },
+            platformAdmin: isPlatformAdmin(session)
         });
     }
     if (method === 'GET' && path === '/api/clients') {

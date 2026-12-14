@@ -312,6 +312,7 @@ before(async () => {
     ].join(',');
     process.env.SUPABASE_AUTH_REDIRECT_URL = 'https://facturapro.test/';
     process.env.FACTURAPRO_PROVISIONING_TOKEN = 'test-private-provisioning-token-long-32';
+    process.env.FACTURAPRO_PLATFORM_EMAILS = 'admin@example.test';
     process.env.FACTURAPRO_SETUP_TOKEN = 'test-initial-setup-token-000000000001';
     process.env.CRON_SECRET = 'test-contract-cron-secret-at-least-32-characters';
     process.env.RESEND_API_KEY = 'test-resend-api-key';
@@ -497,6 +498,53 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     assert.equal(tables.facturapro_companies.length, 1);
     assert.equal(tables.facturapro_memberships.length, 1);
     assert.deepEqual((await api('/api/bootstrap')).invoices, []);
+    const platformBootstrap = await api('/api/bootstrap');
+    assert.equal(platformBootstrap.platformAdmin, true);
+    const platformCompanyId = tables.facturapro_companies[0].id;
+    const platformCompanies = await api('/api/platform/companies');
+    assert.ok(platformCompanies.companies.some(company => company.id === platformCompanyId));
+    const { token: integrationToken } = await api(
+        `/api/platform/companies/${platformCompanyId}/payment-token`,
+        { method: 'POST', body: {}, expected: 201 }
+    );
+    assert.match(integrationToken, /^[A-Za-z0-9_-]{30,}$/);
+    const intakeResponse = await fetch(`${baseUrl}/api/payment-intake`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            companyId: platformCompanyId,
+            token: integrationToken,
+            amount: 50,
+            currency: 'USD',
+            paidAt: '2026-12-13',
+            method: 'Transferencia',
+            reference: 'REF-1',
+            source: 'Nexo',
+            reportedByName: 'Nexo'
+        })
+    });
+    assert.equal(intakeResponse.status, 201);
+    const intake = await intakeResponse.json();
+    assert.equal(intake.status, 'Pendiente');
+    const reportedPayment = (await api('/api/platform/payments')).payments
+        .find(payment => payment.id === intake.id);
+    assert.ok(reportedPayment);
+    assert.equal(reportedPayment.companyName, 'Empresa inicial');
+    assert.equal(reportedPayment.amount, 50);
+    assert.equal(reportedPayment.source, 'Nexo');
+    await api(`/api/platform/payments/${intake.id}/review`, {
+        method: 'POST',
+        body: { companyId: platformCompanyId, status: 'Aprobado', note: 'Verificado' }
+    });
+    const reviewedPayment = (await api('/api/platform/payments')).payments
+        .find(payment => payment.id === intake.id);
+    assert.equal(reviewedPayment.status, 'Aprobado');
+    const rejectedIntake = await fetch(`${baseUrl}/api/payment-intake`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId: platformCompanyId, token: 'incorrecto', amount: 10, paidAt: '2026-12-13' })
+    });
+    assert.equal(rejectedIntake.status, 401);
     const unauthorizedUser = {
         id: '99999999-0000-4000-8000-000000000001',
         email: 'not-allowed@example.test'
