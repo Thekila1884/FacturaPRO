@@ -3064,6 +3064,29 @@ async function handleApi(request, response, url) {
         const result = await provisionCompanyAccount(companyName, ownerEmail, plan);
         return jsonResponse(response, 201, result);
     }
+    const platformCompanyRoute = path.match(/^\/api\/platform\/companies\/([^/]+)$/);
+    if (method === 'PATCH' && platformCompanyRoute) {
+        requirePlatformAdmin(session);
+        const companyId = decodeURIComponent(platformCompanyRoute[1]);
+        const body = await readJson(request);
+        const name = typeof body.name === 'string' ? body.name.trim() : '';
+        const plan = ['basic', 'professional', 'enterprise'].includes(body.plan) ? body.plan : '';
+        if (name.length < 2 || name.length > 200) {
+            return jsonResponse(response, 400, { error: 'El nombre de la empresa debe tener entre 2 y 200 caracteres.' });
+        }
+        if (!plan) return jsonResponse(response, 400, { error: 'El plan no es válido.' });
+        const rows = await supabaseRequest(
+            'facturapro_companies',
+            `select=id&id=eq.${encodeURIComponent(companyId)}&limit=1`
+        );
+        if (!rows.length) return jsonResponse(response, 404, { error: 'No se encontró la empresa.' });
+        await supabaseRequest('facturapro_companies', `id=eq.${encodeURIComponent(companyId)}`, {
+            method: 'PATCH',
+            prefer: 'return=minimal',
+            body: { name, plan }
+        });
+        return jsonResponse(response, 200, { company: { id: companyId, name, plan } });
+    }
     const platformTokenRoute = path.match(/^\/api\/platform\/companies\/([^/]+)\/payment-token$/);
     if (method === 'POST' && platformTokenRoute) {
         requirePlatformAdmin(session);
