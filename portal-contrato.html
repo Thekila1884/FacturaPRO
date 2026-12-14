@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="es">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex,nofollow">
+    <title>Portal del cliente · FacturaPro</title>
+    <style>
+        :root { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #172033; background: #f7f9fc; }
+        * { box-sizing: border-box; }
+        body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 50% -10%, #ecfdf5 0, #f7f9fc 55%); }
+        a { color: inherit; }
+        .wrap { width: min(880px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 48px; }
+        .topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+        .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: -.03em; }
+        .brand-mark { display: grid; width: 38px; height: 38px; place-items: center; border-radius: 11px; background: #059669; color: #fff; font-size: 16px; }
+        .brand small { display: block; margin-top: 2px; color: #738096; font-size: 10px; font-weight: 600; }
+        .top-link { color: #047857; font-size: 12px; font-weight: 700; text-decoration: none; }
+        .top-link:hover { text-decoration: underline; }
+        .card { border: 1px solid #e5eaf0; border-radius: 18px; background: #fff; box-shadow: 0 22px 60px #1f344510; overflow: hidden; }
+        .hero { padding: 26px 28px; background: linear-gradient(120deg, #0f172a, #134e3a); color: #fff; }
+        .eyebrow { margin: 0; color: #a7f3d0; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
+        .hero h1 { margin: 8px 0 6px; font-size: clamp(22px, 4vw, 30px); letter-spacing: -.04em; }
+        .hero p { margin: 0; color: #cbd5e1; font-size: 13px; line-height: 1.6; }
+        .section { padding: 24px 28px; }
+        .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin: 0 0 24px; }
+        .meta div { border: 1px solid #eef2f6; border-radius: 11px; padding: 12px 14px; background: #fbfdff; }
+        .meta dt { color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+        .meta dd { margin: 5px 0 0; color: #172033; font-size: 13px; font-weight: 600; }
+        h2 { margin: 0 0 12px; font-size: 17px; letter-spacing: -.03em; }
+        .table-wrap { overflow-x: auto; border: 1px solid #eef2f6; border-radius: 12px; }
+        table { width: 100%; min-width: 620px; border-collapse: collapse; text-align: left; }
+        th { padding: 9px 12px; background: #f8fafc; color: #94a3b8; font-size: 9px; letter-spacing: .7px; text-transform: uppercase; }
+        td { padding: 11px 12px; border-top: 1px solid #f1f5f9; color: #526176; font-size: 12px; }
+        td strong { color: #172033; }
+        .status { display: inline-block; border-radius: 999px; padding: 3px 9px; font-size: 10px; font-weight: 700; }
+        .status.green { background: #ecfdf5; color: #047857; }
+        .status.amber { background: #fffbeb; color: #b45309; }
+        .status.red { background: #fef2f2; color: #b91c1c; }
+        .status.slate { background: #f1f5f9; color: #475569; }
+        .empty { margin: 0; border: 1px dashed #e2e8f0; border-radius: 12px; padding: 26px; color: #94a3b8; font-size: 13px; text-align: center; }
+        .footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; color: #8993a3; font-size: 11px; }
+        .footer a { color: #047857; font-weight: 700; text-decoration: none; }
+        .footer a:hover { text-decoration: underline; }
+        .signature { color: #475569; font-size: 10px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
+        .loading, .error { padding: 44px 28px; text-align: center; }
+        .error h1 { margin: 0 0 8px; font-size: 20px; }
+        .error p { margin: 0; color: #64748b; font-size: 13px; }
+        @media (max-width: 560px) { .section { padding: 20px 18px; } .hero { padding: 22px 18px; } }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <header class="topbar">
+            <a class="brand" href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer" aria-label="Vendedores.site">
+                <span class="brand-mark">F</span>
+                <span>FacturaPro<small>Portal del cliente</small></span>
+            </a>
+            <a class="top-link" href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer">Vendedores.site ↗</a>
+        </header>
+
+        <main id="content" class="card">
+            <div class="loading"><p class="eyebrow">Cargando</p><h1>Preparando tu contrato…</h1></div>
+        </main>
+
+        <footer class="footer">
+            <span>Gestión comercial para Panamá · FacturaPro</span>
+            <a href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer">Vendedores.site</a>
+            <span class="signature">By Vendors, S.A.</span>
+        </footer>
+    </div>
+
+    <script>
+        const content = document.getElementById('content');
+        const token = new URLSearchParams(window.location.search).get('token') || '';
+
+        function escapeHtml(value) {
+            return String(value ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function money(value) {
+            const amount = Number(value) || 0;
+            return new Intl.NumberFormat('es-PA', { style: 'currency', currency: 'USD' }).format(amount);
+        }
+
+        function readableDate(value) {
+            if (!value) return '—';
+            const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
+            if (Number.isNaN(date.getTime())) return escapeHtml(value);
+            return date.toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' });
+        }
+
+        function statusTone(status) {
+            if (status === 'Pagada') return 'green';
+            if (status === 'Pendiente') return 'amber';
+            if (status === 'Vencida' || status === 'Anulada') return 'red';
+            return 'slate';
+        }
+
+        function renderError(message) {
+            content.innerHTML = `
+                <div class="error">
+                    <h1>No pudimos abrir este contrato</h1>
+                    <p>${escapeHtml(message)}</p>
+                </div>`;
+        }
+
+        function render(data) {
+            const { contract, invoices, issuer } = data;
+            const pending = invoices.filter(invoice => invoice.status === 'Pendiente' || invoice.status === 'Vencida');
+            const pendingTotal = pending.reduce((sum, invoice) => sum + (Number(invoice.total) || 0), 0);
+            content.innerHTML = `
+                <div class="hero">
+                    <p class="eyebrow">${escapeHtml(issuer.name)} · Contrato de servicio</p>
+                    <h1>${escapeHtml(contract.description)}</h1>
+                    <p>Hola ${escapeHtml(contract.clientName || 'cliente')}, este es el resumen de tu contrato y las facturas asociadas.</p>
+                </div>
+                <div class="section">
+                    <dl class="meta">
+                        <div><dt>Plan</dt><dd>${contract.defaultChargeAmount ? `${money(contract.defaultChargeAmount)} · cada ${Number(contract.billingIntervalDays) || 30} días` : 'Según factura'}</dd></div>
+                        <div><dt>Vigencia</dt><dd>${readableDate(contract.startDate)} – ${contract.endDate ? readableDate(contract.endDate) : 'Indefinida'}</dd></div>
+                        <div><dt>Próximo cobro</dt><dd>${contract.collectionStartedAt ? readableDate(contract.nextChargeDate) : 'Aún no iniciado'}</dd></div>
+                        <div><dt>Saldo pendiente</dt><dd>${money(pendingTotal)}</dd></div>
+                    </dl>
+                    <h2>Facturas del contrato</h2>
+                    ${invoices.length === 0
+                        ? '<p class="empty">Todavía no se han generado facturas para este contrato.</p>'
+                        : `<div class="table-wrap"><table>
+                            <thead><tr><th>Factura</th><th>Concepto</th><th>Emisión</th><th>Vence</th><th>Total</th><th>Estado</th></tr></thead>
+                            <tbody>${invoices.map(invoice => `
+                                <tr>
+                                    <td><strong>${escapeHtml(invoice.number || '—')}</strong></td>
+                                    <td>${escapeHtml(invoice.title)}</td>
+                                    <td>${readableDate(invoice.date)}</td>
+                                    <td>${readableDate(invoice.dueDate)}</td>
+                                    <td><strong>${money(invoice.total)}</strong></td>
+                                    <td><span class="status ${statusTone(invoice.status)}">${escapeHtml(invoice.status)}</span></td>
+                                </tr>`).join('')}
+                            </tbody>
+                        </table></div>`}
+                    <p style="margin:18px 0 0;color:#94a3b8;font-size:11px;line-height:1.6;">¿Dudas sobre una factura? Escribe a <a href="mailto:${escapeHtml(issuer.email || 'soporte@vendedores.site')}" style="color:#047857;font-weight:600;">${escapeHtml(issuer.email || 'soporte@vendedores.site')}</a>. Este enlace es personal; no lo compartas.</p>
+                </div>`;
+        }
+
+        async function load() {
+            if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) {
+                renderError('El enlace está incompleto. Solicita uno nuevo al equipo de facturación.');
+                return;
+            }
+            try {
+                const response = await fetch(`/api/contract-portal?token=${encodeURIComponent(token)}`);
+                const data = await response.json().catch(() => null);
+                if (!response.ok) throw new Error(data?.error || 'No se pudo cargar el contrato.');
+                render(data);
+            } catch (error) {
+                renderError(error.message || 'No se pudo cargar el contrato.');
+            }
+        }
+
+        load();
+    </script>
+</body>
+</html>

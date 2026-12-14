@@ -684,6 +684,16 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     assert.equal(reversedContract.charges[0].paidAt, '');
     assert.equal(reversedContract.nextChargeDate, firstDueDate);
 
+    const sharedContract = await api(`${contractPath}/share`, { method: 'POST', body: {} });
+    assert.match(sharedContract.url, /\/portal-contrato\.html\?token=/);
+    const portalResponse = await fetch(`${baseUrl}/api/contract-portal?token=${encodeURIComponent(sharedContract.token)}`);
+    assert.equal(portalResponse.status, 200);
+    const portal = await portalResponse.json();
+    assert.equal(portal.contract.id, createdContract.id);
+    assert.equal(portal.contract.description, 'Soporte técnico');
+    assert.equal(portal.contract.clientName, updatedClient.name);
+    assert.equal((await fetch(`${baseUrl}/api/contract-portal?token=token-invalido`)).status, 404);
+
     await api(`/api/contracts/${createdContract.id}`, { method: 'DELETE' });
     assert.deepEqual((await api('/api/contracts')).contracts, []);
     assert.equal(tables.facturapro_settings.some(row => row.key.startsWith(`contract-payment:${createdContract.id}:`)), false);

@@ -55,7 +55,12 @@ test('plans module shows the three monthly plans and is reachable from navigatio
             .flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );
     elements['header-print-button'] = makeElement();
-    const context = createAppContext(elements);
+    [
+        'subscription-summary', 'subscription-total', 'subscription-payment-history',
+        'subscription-request-list', 'sub-cenit-state', 'sub-cenit-url',
+        'sub-cenit-company', 'sub-cenit-token'
+    ].forEach(id => { elements[id] = makeElement(); });
+    const context = createAppContext(elements, { querySelector() { return null; } });
     context.lucide = { createIcons() {} };
     context.apiRequest = async () => ({ authenticated: true });
     await vm.runInContext("switchTab('plans')", context);

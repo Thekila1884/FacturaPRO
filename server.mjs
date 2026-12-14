@@ -14,7 +14,8 @@ const publicHtmlPaths = new Map([
     ['/', join(root, 'index.html')],
     ['/index.html', join(root, 'index.html')],
     ['/que-es-facturapro.html', join(root, 'que-es-facturapro.html')],
-    ['/sistema_de_facturaci_n_comercial_panam_usd_itbms.html', htmlPath]
+    ['/sistema_de_facturaci_n_comercial_panam_usd_itbms.html', htmlPath],
+    ['/portal-contrato.html', join(root, 'portal-contrato.html')]
 ]);
 const cssPath = join(root, 'tailwind.css');
 const host = process.env.HOST || '127.0.0.1';
@@ -1097,6 +1098,94 @@ async function deleteContract(session, id) {
     return rows.length > 0;
 }
 
+const contractSharePrefix = 'contract-share:';
+
+function getRequestOrigin(request) {
+    const origin = request.headers.origin;
+    if (typeof origin === 'string' && origin) return origin.replace(/\/+$/, '');
+    const protocol = request.headers['x-forwarded-proto'] || 'http';
+    return `${protocol}://${request.headers.host}`;
+}
+
+function contractPortalUrl(request, token) {
+    return new URL(`/portal-contrato.html?token=${encodeURIComponent(token)}`, getRequestOrigin(request)).toString();
+}
+
+async function createContractShareToken(session, contractId) {
+    const id = validateContractId(contractId);
+    const rows = await getSettingsRowsByPrefix(contractSharePrefix, session);
+    const existing = rows.find(row => row.value && row.value.contractId === id);
+    if (existing) return existing.key.slice(contractSharePrefix.length);
+    const token = randomBytes(24).toString('base64url');
+    await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        body: {
+            key: `${contractSharePrefix}${token}`,
+            value: { contractId: id, createdAt: new Date().toISOString() }
+        }
+    });
+    return token;
+}
+
+async function getContractShareByToken(token) {
+    if (typeof token !== 'string' || !/^[a-zA-Z0-9_-]{20,64}$/.test(token)) return null;
+    const rows = await supabaseRequest(
+        'facturapro_settings',
+        `select=empresa_id,key,value&key=eq.${encodeURIComponent(`${contractSharePrefix}${token}`)}&limit=1`
+    );
+    const row = rows[0];
+    if (!row || !row.value || typeof row.value.contractId !== 'string') return null;
+    return { companyId: row.empresa_id, contractId: row.value.contractId };
+}
+
+async function getContractPortalData(token) {
+    const share = await getContractShareByToken(token);
+    if (!share) return null;
+    const session = { companyId: share.companyId, system: true };
+    const contract = await getContract(session, share.contractId);
+    if (!contract) return null;
+    const [issuer, invoices, charges] = await Promise.all([
+        getIssuer(session),
+        listInvoices(session),
+        getContractCharges(session, share.contractId)
+    ]);
+    return {
+        issuer: {
+            name: issuer.name || 'FacturaPro',
+            ruc: issuer.ruc || '',
+            dv: issuer.dv || '',
+            phone: issuer.phone || '',
+            email: issuer.email || '',
+            address: issuer.address || ''
+        },
+        contract: {
+            id: share.contractId,
+            clientName: contract.clientName || '',
+            description: contract.description || '',
+            startDate: getContractStartDate(contract),
+            endDate: getContractEndDate(contract),
+            billingIntervalDays: Number(contract.billingIntervalDays || 30),
+            defaultChargeAmount: contract.defaultChargeAmount ?? contract.monthlyAmount ?? null,
+            collectionStartedAt: getContractActivationDate(contract),
+            nextChargeDate: getNextChargeDueDate(contract, charges)
+        },
+        invoices: invoices
+            .filter(invoice => invoice.automaticContract?.contractId === share.contractId)
+            .map(invoice => ({
+                id: invoice.id,
+                number: invoice.number || '',
+                title: invoice.title || 'Factura de contrato',
+                date: invoice.date || '',
+                dueDate: invoice.dueDate || '',
+                status: invoice.status || 'Emitida',
+                total: invoice.totals?.grandTotal ?? 0,
+                paidAt: invoice.paidAt || ''
+            }))
+            .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    };
+}
+
 function getNextChargeDueDate(contract, charges) {
     const activationDate = getContractActivationDate(contract);
     const billingIntervalDays = Number(contract.billingIntervalDays || 30);
@@ -1715,6 +1804,108 @@ async function sendInvoiceEmail(invoice, issuer, options = {}) {
         const safeProviderMessage = providerMessage.replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
         const detail = safeProviderMessage ? `: ${safeProviderMessage}` : '';
         const error = new Error(`Resend rechazó el correo (HTTP ${response.status})${detail}`);
+        error.status = 502;
+        throw error;
+    }
+    return response.json();
+}
+
+function createContractEmailContent({ contract, invoices, issuer, shareUrl }) {
+    const pending = invoices.filter(invoice => invoice.status === 'Pendiente' || invoice.status === 'Vencida');
+    const rows = pending.map(invoice => `
+        <tr>
+            <td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#334155;">${escapeEmailHtml(invoice.number || '—')}</td>
+            <td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#64748b;">${escapeEmailHtml(invoice.title || 'Factura de contrato')}</td>
+            <td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#64748b;">${formatInvoicePdfDate(invoice.dueDate)}</td>
+            <td style="padding:8px 6px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#0f172a;text-align:right;font-weight:600;">${formatInvoicePdfMoney(invoice.totals?.grandTotal ?? 0)} USD</td>
+        </tr>`).join('');
+    const html = `<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:24px 12px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;">
+  <tr><td style="padding:22px 28px;background:#0f172a;color:#fff;">
+    <div style="font-size:21px;font-weight:800;">${escapeEmailHtml(issuer.name)}</div>
+    <div style="margin-top:4px;color:#94a3b8;font-size:11px;letter-spacing:1px;text-transform:uppercase;">Contrato de servicio</div>
+  </td></tr>
+  <tr><td style="padding:28px;">
+    <h1 style="margin:0 0 14px;color:#0f172a;font-size:20px;line-height:1.35;">Hola ${escapeEmailHtml(contract.clientName || 'cliente')},</h1>
+    <p style="margin:0 0 16px;color:#475569;font-size:14px;line-height:1.7;">Te compartimos el resumen de tu contrato de servicio <strong>${escapeEmailHtml(contract.description)}</strong>.</p>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;border:1px solid #e2e8f0;border-radius:10px;">
+      <tr><td style="padding:11px 14px;color:#64748b;font-size:12px;">Plan</td><td style="padding:11px 14px;color:#0f172a;font-size:12px;font-weight:600;text-align:right;">${contract.defaultChargeAmount ? `${formatInvoicePdfMoney(contract.defaultChargeAmount)} USD` : 'Según factura'} cada ${Number(contract.billingIntervalDays || 30)} días</td></tr>
+      <tr><td style="padding:11px 14px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px;">Vigencia</td><td style="padding:11px 14px;border-top:1px solid #e2e8f0;color:#0f172a;font-size:12px;font-weight:600;text-align:right;">${formatInvoicePdfDate(getContractStartDate(contract))} – ${getContractEndDate(contract) ? formatInvoicePdfDate(getContractEndDate(contract)) : 'Indefinida'}</td></tr>
+      <tr><td style="padding:11px 14px;border-top:1px solid #e2e8f0;color:#64748b;font-size:12px;">Próximo cobro</td><td style="padding:11px 14px;border-top:1px solid #e2e8f0;color:#0f172a;font-size:12px;font-weight:600;text-align:right;">${contract.collectionStartedAt ? formatInvoicePdfDate(contract.nextChargeDate || '') : 'Aún no iniciado'}</td></tr>
+    </table>
+    ${pending.length ? `<h2 style="margin:0 0 8px;color:#0f172a;font-size:15px;">Facturas pendientes</h2>
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px;">
+      <tr><th align="left" style="padding:4px 6px;color:#94a3b8;font-size:10px;text-transform:uppercase;">Factura</th><th align="left" style="padding:4px 6px;color:#94a3b8;font-size:10px;text-transform:uppercase;">Concepto</th><th align="left" style="padding:4px 6px;color:#94a3b8;font-size:10px;text-transform:uppercase;">Vence</th><th align="right" style="padding:4px 6px;color:#94a3b8;font-size:10px;text-transform:uppercase;">Total</th></tr>
+      ${rows}
+    </table>` : '<p style="margin:0 0 18px;color:#047857;font-size:13px;font-weight:600;">No tienes facturas pendientes de este contrato.</p>'}
+    <p style="margin:0 0 20px;color:#475569;font-size:13px;line-height:1.7;">Puedes consultar el detalle del contrato y todas tus facturas en el portal del cliente:</p>
+    <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 auto 6px;"><tr><td style="border-radius:8px;background:#059669;">
+      <a href="${escapeEmailHtml(shareUrl)}" style="display:inline-block;padding:12px 22px;color:#fff;font-size:14px;font-weight:700;text-decoration:none;">Ver mis facturas</a>
+    </td></tr></table>
+    <p style="margin:14px 0 0;color:#94a3b8;font-size:11px;text-align:center;word-break:break-all;">${escapeEmailHtml(shareUrl)}</p>
+  </td></tr>
+  <tr><td style="padding:18px 28px 24px;color:#94a3b8;font-size:11px;text-align:center;border-top:1px solid #e2e8f0;">
+    ${escapeEmailHtml(issuer.name)} · ${escapeEmailHtml(issuer.email)}<br>
+    Mensaje generado automáticamente por FacturaPro. Una app de Vendors, S.A.
+  </td></tr>
+</table>
+</body></html>`;
+    const text = [
+        `Hola ${contract.clientName || 'cliente'},`,
+        '',
+        `Te compartimos el resumen de tu contrato de servicio: ${contract.description}`,
+        `Plan: ${contract.defaultChargeAmount ? `${formatInvoicePdfMoney(contract.defaultChargeAmount)} USD` : 'Según factura'} cada ${Number(contract.billingIntervalDays || 30)} días`,
+        `Vigencia: ${formatInvoicePdfDate(getContractStartDate(contract))} – ${getContractEndDate(contract) ? formatInvoicePdfDate(getContractEndDate(contract)) : 'Indefinida'}`,
+        '',
+        pending.length ? 'Facturas pendientes:' : 'No tienes facturas pendientes de este contrato.',
+        ...pending.map(invoice => `- ${invoice.number || '—'} · ${invoice.title || 'Factura de contrato'} · vence ${formatInvoicePdfDate(invoice.dueDate)} · ${formatInvoicePdfMoney(invoice.totals?.grandTotal ?? 0)} USD`),
+        '',
+        'Consulta el detalle y todas tus facturas aquí:',
+        shareUrl,
+        '',
+        `${issuer.name}`,
+        'Una app de Vendors, S.A.'
+    ].join('\n');
+    return { html, text };
+}
+
+async function sendContractEmail({ contract, recipient, invoices, issuer, shareUrl }) {
+    if (!resendConfigured) {
+        const error = new Error('Configura Resend en el servidor antes de enviar correos.');
+        error.status = 503;
+        throw error;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+        const error = new Error('El cliente no tiene un correo electrónico válido.');
+        error.status = 400;
+        throw error;
+    }
+    const content = createContractEmailContent({ contract, invoices, issuer, shareUrl });
+    const requestBody = JSON.stringify({
+        from: resendFromEmail,
+        to: [recipient],
+        subject: `Contrato de servicio · ${contract.description} · ${issuer.name}`,
+        html: content.html,
+        text: content.text
+    });
+    const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+            Authorization: `Bearer ${resendApiKey}`,
+            'Content-Type': 'application/json',
+            'Idempotency-Key': createHash('sha256')
+                .update(contract.id)
+                .update('\0')
+                .update(requestBody)
+                .digest('hex')
+        },
+        signal: AbortSignal.timeout(15000),
+        body: requestBody
+    });
+    if (!response.ok) {
+        const error = new Error(`Resend rechazó el correo del contrato (HTTP ${response.status})`);
         error.status = 502;
         throw error;
     }
@@ -2536,6 +2727,13 @@ async function handleApi(request, response, url) {
         return jsonResponse(response, 201, { company: { id: companyId, name: companyName, plan }, ownerEmail: email });
     }
 
+    if (method === 'GET' && path === '/api/contract-portal') {
+        const token = url.searchParams.get('token') || '';
+        const data = await getContractPortalData(token);
+        if (!data) return jsonResponse(response, 404, { error: 'El enlace del contrato no es válido o expiró.' });
+        return jsonResponse(response, 200, data);
+    }
+
     const session = await getSupabaseSession(request, response);
     if (!session) return jsonResponse(response, 401, { error: 'Inicia sesión para continuar.' });
 
@@ -2821,6 +3019,45 @@ async function handleApi(request, response, url) {
         if (!await getContract(session, id)) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         if (!await deleteContract(session, id)) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         return jsonResponse(response, 200, { deleted: true });
+    }
+    const contractShareRoute = path.match(/^\/api\/contracts\/([^/]+)\/share$/);
+    if (method === 'POST' && contractShareRoute) {
+        const id = validateContractId(decodeURIComponent(contractShareRoute[1]));
+        if (!await getContract(session, id)) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        const token = await createContractShareToken(session, id);
+        return jsonResponse(response, 200, { token, url: contractPortalUrl(request, token) });
+    }
+    const contractEmailRoute = path.match(/^\/api\/contracts\/([^/]+)\/email$/);
+    if (method === 'POST' && contractEmailRoute) {
+        const id = validateContractId(decodeURIComponent(contractEmailRoute[1]));
+        const contract = await getContract(session, id);
+        if (!contract) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        const clients = await getClients(session);
+        const client = clients.find(item => item.id === contract.clientId) || null;
+        const recipient = (client?.email || contract.clientEmail || '').trim();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+            return jsonResponse(response, 400, { error: 'El cliente no tiene un correo electrónico válido.' });
+        }
+        const token = await createContractShareToken(session, id);
+        const shareUrl = contractPortalUrl(request, token);
+        const [issuer, invoices, charges] = await Promise.all([
+            getIssuer(session),
+            listInvoices(session),
+            getContractCharges(session, id)
+        ]);
+        const contractInvoices = invoices.filter(invoice => invoice.automaticContract?.contractId === id);
+        try {
+            await sendContractEmail({
+                contract: { ...contract, id, nextChargeDate: getNextChargeDueDate(contract, charges) },
+                recipient,
+                invoices: contractInvoices,
+                issuer,
+                shareUrl
+            });
+        } catch (error) {
+            return jsonResponse(response, error.status || 502, { error: error.message });
+        }
+        return jsonResponse(response, 200, { sent: true, to: recipient, url: shareUrl });
     }
     const invoiceEmailRetryRoute = path.match(/^\/api\/invoices\/([^/]+)\/email\/retry$/);
     if (method === 'POST' && invoiceEmailRetryRoute) {
