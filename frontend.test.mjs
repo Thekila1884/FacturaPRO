@@ -55,12 +55,13 @@ test('plans module shows the three monthly plans and is reachable from navigatio
             .flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );
     elements['header-print-button'] = makeElement();
+    ['app-sidebar', 'app-sidebar-backdrop'].forEach(id => { elements[id] = makeElement(); });
     [
         'subscription-summary', 'subscription-total', 'subscription-payment-history',
         'subscription-request-list', 'sub-cenit-state', 'sub-cenit-url',
         'sub-cenit-company', 'sub-cenit-token'
     ].forEach(id => { elements[id] = makeElement(); });
-    const context = createAppContext(elements, { querySelector() { return null; } });
+    const context = createAppContext(elements, { querySelector() { return null; }, body: { classList: { toggle() {} } } });
     context.lucide = { createIcons() {} };
     context.apiRequest = async () => ({ authenticated: true });
     await vm.runInContext("switchTab('plans')", context);
@@ -143,7 +144,7 @@ test('legacy migration accepts the old username and password without imposing ne
         textContent: ''
     });
     const ids = [
-        'auth-view', 'app-header', 'main-workspace', 'auth-title', 'auth-description',
+        'auth-view', 'app-header', 'main-workspace', 'app-sidebar', 'app-sidebar-backdrop', 'auth-title', 'auth-description',
         'auth-submit', 'auth-password-hint', 'auth-password', 'auth-username-group',
         'auth-username', 'auth-username-label', 'auth-password-label', 'auth-setup-token-group', 'auth-setup-token',
         'auth-company-group', 'auth-company-name', 'auth-migration-email-group',
@@ -152,7 +153,7 @@ test('legacy migration accepts the old username and password without imposing ne
     const elements = Object.fromEntries(ids.map(id => [id, makeElement()]));
     elements['auth-username'].value = 'Emanuel.cedeno@vendedores.site';
     elements['auth-migration-email'].readOnly = true;
-    const context = createAppContext(elements);
+    const context = createAppContext(elements, { body: { classList: { toggle() {} } } });
     context.lucide = { createIcons() {} };
     vm.runInContext("authMode = 'migration'; showAuthView()", context);
 
