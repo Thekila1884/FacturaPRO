@@ -2595,6 +2595,11 @@ async function verifyPaymentIntegration(companyId, token) {
     }
     const integration = await getPaymentIntegration(companyId);
     const expectedHash = typeof integration?.tokenHash === 'string' ? integration.tokenHash : '';
+    if (!expectedHash) {
+        const error = new Error('La empresa no tiene un token de integración configurado. Genera uno en FacturaPro.');
+        error.status = 401;
+        throw error;
+    }
     const providedHash = createHash('sha256').update(token).digest('hex');
     const expectedBuffer = Buffer.from(expectedHash, 'hex');
     const providedBuffer = Buffer.from(providedHash, 'hex');
