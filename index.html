@@ -70,7 +70,28 @@
         .invoice-row.head { color: #9aa4b2; font-size: 6px; font-weight: 800; text-transform: uppercase; }
         .status { width: max-content; padding: 3px 5px; border-radius: 20px; color: #047857; background: #d1fae5; font-size: 6px; font-weight: 800; }
         .demo-note { position: absolute; right: 24px; bottom: -13px; padding: 7px 10px; border: 1px solid #e4e9ef; border-radius: 8px; color: #647084; background: white; font-size: 8px; box-shadow: 0 4px 12px #18223010; }
+        .company-site { margin-top: 24px; }
+        .company-site p { margin: 0 0 10px; color: #778398; font-size: 12px; }
         .features { padding: 53px 0 65px; border-top: 1px solid #e9edf2; background: #fff; }
+        .plans { padding: 58px 0 70px; background: #f7f9fc; border-top: 1px solid #e9edf2; }
+        .plans-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: stretch; }
+        .plan-card { position: relative; display: flex; flex-direction: column; padding: 24px; border: 1px solid #e8edf2; border-radius: 16px; background: #fff; }
+        .plan-card.popular { border-color: #059669; box-shadow: 0 18px 42px #0596691f; }
+        .popular-label { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); padding: 5px 14px; border-radius: 999px; background: #059669; color: #fff; font-size: 10px; font-weight: 800; letter-spacing: .08em; white-space: nowrap; }
+        .plan-users { margin: 0 0 5px; color: #8993a3; font-size: 11px; }
+        .plan-card h3 { margin: 0 0 6px; font-size: 20px; letter-spacing: -.03em; }
+        .plan-description { margin: 0 0 18px; color: #748095; font-size: 12px; line-height: 1.6; }
+        .plan-price { display: flex; align-items: baseline; gap: 6px; margin-bottom: 18px; }
+        .plan-price strong { font-size: 40px; letter-spacing: -.05em; }
+        .plan-price span { color: #8993a3; font-size: 12px; }
+        .plan-card ul { display: grid; gap: 10px; margin: 0 0 22px; padding: 0; list-style: none; }
+        .plan-card li { display: flex; gap: 8px; color: #5b677b; font-size: 12px; line-height: 1.5; }
+        .plan-card li span { color: #059669; font-weight: 800; }
+        .plan-actions { display: grid; gap: 10px; margin-top: auto; }
+        .plan-link { display: flex; align-items: center; justify-content: space-between; padding-top: 14px; border-top: 1px solid #eef1f5; color: #047857; font-size: 12px; font-weight: 700; }
+        .plan-actions .button { width: 100%; min-height: 42px; border-color: #172033; background: #172033; box-shadow: none; }
+        .plan-actions .button:hover { background: #0f1727; }
+        .plans-note { margin: 24px auto 0; max-width: 720px; text-align: center; color: #8993a3; font-size: 10px; line-height: 1.6; }
         .section-head { max-width: 590px; margin: 0 auto 30px; text-align: center; }
         .section-head h2 { margin: 12px 0 9px; color: #182437; font-size: 29px; letter-spacing: -.045em; }
         .section-head p { margin: 0; color: #748095; font-size: 13px; line-height: 1.7; }
@@ -89,6 +110,7 @@
             .hero-copy { max-width: 630px; }
             .dashboard-frame { max-width: 650px; width: 100%; margin: 0 auto; transform: none; }
             .nav { gap: 15px; }
+            .plans-grid { grid-template-columns: 1fr; max-width: 460px; margin-inline: auto; }
         }
         @media (max-width: 600px) {
             .wrap { width: min(100% - 30px, 520px); }
@@ -120,6 +142,7 @@
         </a>
         <nav class="nav" aria-label="Navegación principal">
             <a href="#funciones">Funciones</a>
+            <a href="#planes">Planes</a>
             <a href="/que-es-facturapro.html">Conoce el sistema</a>
             <a class="button" href="/sistema_de_facturaci_n_comercial_panam_usd_itbms.html">Ver el sistema <span aria-hidden="true">→</span></a>
         </nav>
@@ -134,6 +157,10 @@
                 <div class="actions">
                     <a class="button" href="/sistema_de_facturaci_n_comercial_panam_usd_itbms.html">Conocer el sistema <span aria-hidden="true">→</span></a>
                     <a class="button secondary" href="/que-es-facturapro.html">¿Qué es FacturaPro?</a>
+                </div>
+                <div class="company-site">
+                    <p>Esta es una app de Vendors, S.A. Visita nuestro sitio web:</p>
+                    <a class="button secondary" href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer">Vendedores.site <span aria-hidden="true">↗</span></a>
                 </div>
                 <p class="trust"><span class="trust-mark" aria-hidden="true">✓</span> Facturación · Clientes · Reportes · Seguimiento de cobros</p>
             </div>
@@ -201,6 +228,65 @@
                     <div><h2>Conoce FacturaPro por dentro</h2><p>Explora la presentación del sistema y sus herramientas de gestión comercial.</p></div>
                     <a class="button" href="/sistema_de_facturaci_n_comercial_panam_usd_itbms.html">Ir a FacturaPro <span aria-hidden="true">→</span></a>
                 </div>
+            </div>
+        </section>
+
+        <section id="planes" class="plans">
+            <div class="wrap">
+                <div class="section-head">
+                    <span class="eyebrow">Una opción para cada negocio</span>
+                    <h2>Planes FacturaPro</h2>
+                    <p>Precios mensuales en USD. Elige el nivel que acompaña el tamaño de tu operación comercial.</p>
+                </div>
+                <div class="plans-grid">
+                    <article class="plan-card">
+                        <p class="plan-users">1–3 usuarios</p>
+                        <h3>Básico</h3>
+                        <p class="plan-description">El orden esencial para comenzar a facturar y cobrar.</p>
+                        <div class="plan-price"><strong>$25</strong><span>/ mes</span></div>
+                        <ul>
+                            <li><span>✓</span>Registro de facturas y clientes</li>
+                            <li><span>✓</span>Cálculo de ITBMS y totales en USD</li>
+                            <li><span>✓</span>Vista imprimible o PDF</li>
+                        </ul>
+                        <div class="plan-actions">
+                            <a class="plan-link" href="/sistema_de_facturaci_n_comercial_panam_usd_itbms.html">Acceso para clientes <span>→</span></a>
+                            <a class="button" href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer">Contactar con ventas</a>
+                        </div>
+                    </article>
+                    <article class="plan-card popular">
+                        <span class="popular-label">MÁS POPULAR</span>
+                        <p class="plan-users">5–10 usuarios</p>
+                        <h3>Profesional</h3>
+                        <p class="plan-description">Coordinación clara para equipos comerciales en crecimiento.</p>
+                        <div class="plan-price"><strong>$50</strong><span>/ mes</span></div>
+                        <ul>
+                            <li><span>✓</span>Todo lo incluido en Básico</li>
+                            <li><span>✓</span>Cuentas por cobrar y seguimiento de pagos</li>
+                            <li><span>✓</span>Métodos e instrucciones de pago</li>
+                        </ul>
+                        <div class="plan-actions">
+                            <a class="plan-link" href="/sistema_de_facturaci_n_comercial_panam_usd_itbms.html">Acceso para clientes <span>→</span></a>
+                            <a class="button" href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer">Contactar con ventas</a>
+                        </div>
+                    </article>
+                    <article class="plan-card">
+                        <p class="plan-users">20 usuarios o más</p>
+                        <h3>Empresarial</h3>
+                        <p class="plan-description">Control y visibilidad para operaciones de mayor volumen.</p>
+                        <div class="plan-price"><strong>$100</strong><span>/ mes</span></div>
+                        <ul>
+                            <li><span>✓</span>Todo lo incluido en Profesional</li>
+                            <li><span>✓</span>Roles y usuarios de la empresa</li>
+                            <li><span>✓</span>Reportes e historial comercial</li>
+                        </ul>
+                        <div class="plan-actions">
+                            <a class="plan-link" href="/sistema_de_facturaci_n_comercial_panam_usd_itbms.html">Acceso para clientes <span>→</span></a>
+                            <a class="button" href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer">Contactar con ventas</a>
+                        </div>
+                    </article>
+                </div>
+                <p class="plans-note">Los planes se presentan con fines informativos. La contratación y la puesta en marcha se coordinan con Vendors, S.A.</p>
             </div>
         </section>
     </main>
