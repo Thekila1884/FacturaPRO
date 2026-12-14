@@ -1143,13 +1143,63 @@ async function getContractShareByToken(token) {
     );
     const row = rows[0];
     if (!row || !row.value || typeof row.value.contractId !== 'string') return null;
-    return { companyId: row.empresa_id, contractId: row.value.contractId };
+    return {
+        companyId: row.empresa_id,
+        contractId: row.value.contractId,
+        kind: row.value.kind === 'service' ? 'service' : 'contract'
+    };
 }
 
 async function getContractPortalData(token) {
     const share = await getContractShareByToken(token);
     if (!share) return null;
     const session = { companyId: share.companyId, system: true };
+    if (share.kind === 'service') {
+        const contract = await getSettingValue(share.companyId, `${serviceContractPrefix}${share.contractId}`);
+        if (!contract) return null;
+        const [issuer, invoiceRows] = await Promise.all([
+            getIssuer(session),
+            getSettingsRowsByPrefix(serviceInvoicePrefix, session)
+        ]);
+        const serviceInvoices = invoiceRows
+            .filter(row => row.value?.contractId === share.contractId)
+            .map(row => ({
+                id: String(row.key).slice(serviceInvoicePrefix.length),
+                number: row.value.invoiceNumber || '',
+                title: `Factura de contrato · ${row.value.period || ''}`,
+                date: row.value.issueDate || '',
+                dueDate: row.value.dueDate || '',
+                status: row.value.status || 'Pendiente',
+                total: Number(row.value.amount) || 0,
+                paidAt: row.value.paidAt || ''
+            }))
+            .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        const pending = serviceInvoices
+            .filter(invoice => invoice.status === 'Pendiente' || invoice.status === 'Vencida')
+            .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
+        return {
+            issuer: {
+                name: issuer.name || 'FacturaPro',
+                ruc: issuer.ruc || '',
+                dv: issuer.dv || '',
+                phone: issuer.phone || '',
+                email: issuer.email || '',
+                address: issuer.address || ''
+            },
+            contract: {
+                id: share.contractId,
+                clientName: contract.companyName || '',
+                description: contract.title || 'Contrato de servicio',
+                startDate: contract.startDate || '',
+                endDate: contract.endDate || '',
+                billingIntervalDays: contract.billingCycle === 'Anual' ? 365 : 30,
+                defaultChargeAmount: Number(contract.amount) || null,
+                collectionStartedAt: contract.startDate || '',
+                nextChargeDate: pending[0]?.dueDate || ''
+            },
+            invoices: serviceInvoices
+        };
+    }
     const contract = await getContract(session, share.contractId);
     if (!contract) return null;
     const [issuer, invoices, charges] = await Promise.all([
@@ -2642,6 +2692,118 @@ async function listPaymentLinks() {
     })).sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
 }
 
+const serviceContractPrefix = 'service-contract:';
+const serviceInvoicePrefix = 'service-invoice:';
+const SERVICE_APPS = ['Cenit', 'FacturaPro', 'Nexo', 'SGC', 'Otro'];
+const SERVICE_CONTRACT_STATUSES = ['Borrador', 'Enviado', 'Activo', 'Finalizado', 'Cancelado'];
+const SERVICE_INVOICE_STATUSES = ['Pendiente', 'Pagada', 'Vencida', 'Anulada'];
+
+async function getSettingValue(companyId, key) {
+    const rows = await supabaseRequest(
+        'facturapro_settings',
+        `select=key,value&empresa_id=eq.${encodeURIComponent(companyId)}&key=eq.${encodeURIComponent(key)}&limit=1`
+    );
+    return rows[0]?.value || null;
+}
+
+async function saveSettingValue(companyId, key, value) {
+    await companyRequest({ companyId, system: true }, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        body: { key, value }
+    });
+}
+
+async function listServiceRecords(prefix) {
+    const rows = [];
+    for (let offset = 0; ; offset += 1000) {
+        const page = await supabaseRequest(
+            'facturapro_settings',
+            `select=empresa_id,key,value&key=like.${encodeURIComponent(`${prefix}%`)}&limit=1000&offset=${offset}`
+        );
+        rows.push(...page);
+        if (page.length < 1000) break;
+    }
+    return rows;
+}
+
+async function listServiceContracts() {
+    const rows = await listServiceRecords(serviceContractPrefix);
+    return rows.map(row => ({
+        ...(row.value && typeof row.value === 'object' ? row.value : {}),
+        id: String(row.key).slice(serviceContractPrefix.length),
+        companyId: row.empresa_id
+    })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+async function listServiceInvoices() {
+    const rows = await listServiceRecords(serviceInvoicePrefix);
+    return rows.map(row => ({
+        ...(row.value && typeof row.value === 'object' ? row.value : {}),
+        id: String(row.key).slice(serviceInvoicePrefix.length),
+        companyId: row.empresa_id
+    })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+}
+
+async function getCompanyOwnerEmail(companyId) {
+    const rows = await supabaseRequest(
+        'facturapro_memberships',
+        `select=email&empresa_id=eq.${encodeURIComponent(companyId)}&role=eq.owner&limit=1`
+    );
+    return rows[0]?.email || '';
+}
+
+function validateServiceContract(input, companyName) {
+    const fail = message => {
+        const error = new Error(message);
+        error.status = 400;
+        throw error;
+    };
+    if (!input || typeof input !== 'object' || Array.isArray(input)) fail('Los datos del contrato no son válidos.');
+    const title = typeof input.title === 'string' ? input.title.trim() : '';
+    if (!title || title.length > 120) fail('El título del contrato es obligatorio (máximo 120 caracteres).');
+    const amount = Number(input.amount);
+    const roundedAmount = Math.round(amount * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000 || Math.abs(amount - roundedAmount) > 1e-8) {
+        fail('El monto del contrato no es válido.');
+    }
+    const startDate = typeof input.startDate === 'string' ? input.startDate.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate)) fail('La fecha de inicio no es válida.');
+    const endDate = typeof input.endDate === 'string' ? input.endDate.trim() : '';
+    if (endDate && !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) fail('La fecha de fin no es válida.');
+    const clientEmail = typeof input.clientEmail === 'string' ? input.clientEmail.trim().toLowerCase() : '';
+    if (clientEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail) || clientEmail.length > 254)) {
+        fail('El correo del cliente no es válido.');
+    }
+    return {
+        companyName,
+        app: SERVICE_APPS.includes(input.app) ? input.app : 'Otro',
+        title,
+        amount: roundedAmount,
+        currency: ['USD', 'COP', 'MXN', 'EUR'].includes(input.currency) ? input.currency : 'USD',
+        billingCycle: input.billingCycle === 'Anual' ? 'Anual' : 'Mensual',
+        startDate,
+        endDate,
+        description: typeof input.description === 'string' ? input.description.trim().slice(0, 2000) : '',
+        clauses: typeof input.clauses === 'string' ? input.clauses.trim().slice(0, 4000) : '',
+        clientEmail
+    };
+}
+
+async function createServiceContractShareToken(companyId, contractId) {
+    const session = { companyId, system: true };
+    const rows = await getSettingsRowsByPrefix(contractSharePrefix, session);
+    const existing = rows.find(row => row.value?.contractId === contractId && row.value?.kind === 'service');
+    if (existing) return existing.key.slice(contractSharePrefix.length);
+    const token = randomBytes(24).toString('base64url');
+    await saveSettingValue(companyId, `${contractSharePrefix}${token}`, {
+        contractId,
+        kind: 'service',
+        createdAt: new Date().toISOString()
+    });
+    return token;
+}
+
 async function handleApi(request, response, url) {
     const method = request.method;
     const path = url.pathname;
@@ -3086,6 +3248,171 @@ async function handleApi(request, response, url) {
             body: { name, plan }
         });
         return jsonResponse(response, 200, { company: { id: companyId, name, plan } });
+    }
+    if (method === 'GET' && path === '/api/platform/contracts') {
+        requirePlatformAdmin(session);
+        const [contracts, invoices] = await Promise.all([listServiceContracts(), listServiceInvoices()]);
+        return jsonResponse(response, 200, { contracts, invoices });
+    }
+    if (method === 'POST' && path === '/api/platform/contracts') {
+        requirePlatformAdmin(session);
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId.trim() : '';
+        const companyRows = await supabaseRequest(
+            'facturapro_companies',
+            `select=id,name&id=eq.${encodeURIComponent(companyId)}&limit=1`
+        );
+        if (!companyRows.length) return jsonResponse(response, 404, { error: 'No se encontró la empresa.' });
+        const contract = validateServiceContract(body, companyRows[0].name);
+        const id = randomBytes(10).toString('hex');
+        const now = new Date().toISOString();
+        const value = {
+            ...contract,
+            id,
+            status: 'Borrador',
+            createdAt: now,
+            updatedAt: now,
+            createdBy: session.email,
+            sentAt: '',
+            sentTo: ''
+        };
+        await saveSettingValue(companyId, `${serviceContractPrefix}${id}`, value);
+        return jsonResponse(response, 201, { contract: { ...value, companyId } });
+    }
+    const platformContractRoute = path.match(/^\/api\/platform\/contracts\/([^/]+)$/);
+    if (method === 'PATCH' && platformContractRoute) {
+        requirePlatformAdmin(session);
+        const contractId = decodeURIComponent(platformContractRoute[1]);
+        if (!/^[a-f0-9]{20}$/.test(contractId)) return jsonResponse(response, 400, { error: 'Contrato no válido.' });
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId : '';
+        const key = `${serviceContractPrefix}${contractId}`;
+        const current = companyId ? await getSettingValue(companyId, key) : null;
+        if (!current) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        const status = SERVICE_CONTRACT_STATUSES.includes(body.status) ? body.status : current.status;
+        const value = { ...current, status, updatedAt: new Date().toISOString() };
+        await saveSettingValue(companyId, key, value);
+        return jsonResponse(response, 200, { contract: { ...value, id: contractId, companyId } });
+    }
+    const platformContractShareRoute = path.match(/^\/api\/platform\/contracts\/([^/]+)\/share$/);
+    if (method === 'POST' && platformContractShareRoute) {
+        requirePlatformAdmin(session);
+        const contractId = decodeURIComponent(platformContractShareRoute[1]);
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId : '';
+        const contract = companyId ? await getSettingValue(companyId, `${serviceContractPrefix}${contractId}`) : null;
+        if (!contract) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        const token = await createServiceContractShareToken(companyId, contractId);
+        return jsonResponse(response, 200, { token, url: contractPortalUrl(request, token) });
+    }
+    const platformContractEmailRoute = path.match(/^\/api\/platform\/contracts\/([^/]+)\/email$/);
+    if (method === 'POST' && platformContractEmailRoute) {
+        requirePlatformAdmin(session);
+        const contractId = decodeURIComponent(platformContractEmailRoute[1]);
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId : '';
+        const contract = companyId ? await getSettingValue(companyId, `${serviceContractPrefix}${contractId}`) : null;
+        if (!contract) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        const recipient = contract.clientEmail || await getCompanyOwnerEmail(companyId);
+        if (!recipient) {
+            return jsonResponse(response, 400, { error: 'La empresa no tiene propietario con correo. Indica uno en el contrato.' });
+        }
+        const token = await createServiceContractShareToken(companyId, contractId);
+        const shareUrl = contractPortalUrl(request, token);
+        const issuer = await getIssuer({ companyId, system: true });
+        const invoiceRows = await getSettingsRowsByPrefix(serviceInvoicePrefix, { companyId, system: true });
+        const contractInvoices = invoiceRows
+            .filter(row => row.value?.contractId === contractId)
+            .map(row => ({
+                number: row.value.invoiceNumber || '',
+                title: `Contrato ${contract.title}`,
+                dueDate: row.value.dueDate || '',
+                status: row.value.status || 'Pendiente',
+                totals: { grandTotal: Number(row.value.amount) || 0 }
+            }));
+        const emailContract = {
+            ...contract,
+            id: contractId,
+            clientName: contract.companyName,
+            billingIntervalDays: contract.billingCycle === 'Anual' ? 365 : 30,
+            defaultChargeAmount: Number(contract.amount) || 0,
+            nextChargeDate: ''
+        };
+        try {
+            await sendContractEmail({ contract: emailContract, recipient, invoices: contractInvoices, issuer, shareUrl });
+        } catch (error) {
+            return jsonResponse(response, error.status || 502, { error: error.message });
+        }
+        const now = new Date().toISOString();
+        await saveSettingValue(companyId, `${serviceContractPrefix}${contractId}`, {
+            ...contract,
+            status: contract.status === 'Borrador' ? 'Enviado' : contract.status,
+            sentAt: now,
+            sentTo: recipient,
+            updatedAt: now
+        });
+        return jsonResponse(response, 200, { sent: true, to: recipient, url: shareUrl });
+    }
+    const platformContractInvoiceRoute = path.match(/^\/api\/platform\/contracts\/([^/]+)\/invoices$/);
+    if (method === 'POST' && platformContractInvoiceRoute) {
+        requirePlatformAdmin(session);
+        const contractId = decodeURIComponent(platformContractInvoiceRoute[1]);
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId : '';
+        const contract = companyId ? await getSettingValue(companyId, `${serviceContractPrefix}${contractId}`) : null;
+        if (!contract) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        const period = typeof body.period === 'string' && /^\d{4}-\d{2}$/.test(body.period)
+            ? body.period
+            : new Date().toISOString().slice(0, 7);
+        const amount = Math.round(Number(body.amount ?? contract.amount) * 100) / 100;
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+            return jsonResponse(response, 400, { error: 'El monto de la factura no es válido.' });
+        }
+        const dueDate = typeof body.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.dueDate)
+            ? body.dueDate
+            : new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
+        const id = randomBytes(10).toString('hex');
+        const now = new Date().toISOString();
+        const value = {
+            contractId,
+            companyId,
+            companyName: contract.companyName,
+            invoiceNumber: `SRV-${period.replace('-', '')}-${String(Date.now()).slice(-5)}`,
+            period,
+            amount,
+            currency: contract.currency || 'USD',
+            issueDate: getCurrentPanamaDate(),
+            dueDate,
+            status: 'Pendiente',
+            paidAt: '',
+            notes: '',
+            createdAt: now,
+            updatedAt: now,
+            createdBy: session.email
+        };
+        await saveSettingValue(companyId, `${serviceInvoicePrefix}${id}`, value);
+        return jsonResponse(response, 201, { invoice: { ...value, id } });
+    }
+    const platformInvoiceRoute = path.match(/^\/api\/platform\/contract-invoices\/([^/]+)$/);
+    if (method === 'PATCH' && platformInvoiceRoute) {
+        requirePlatformAdmin(session);
+        const invoiceId = decodeURIComponent(platformInvoiceRoute[1]);
+        if (!/^[a-f0-9]{20}$/.test(invoiceId)) return jsonResponse(response, 400, { error: 'Factura no válida.' });
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId : '';
+        const status = SERVICE_INVOICE_STATUSES.includes(body.status) ? body.status : '';
+        if (!companyId || !status) return jsonResponse(response, 400, { error: 'Indica la empresa y el estado de la factura.' });
+        const key = `${serviceInvoicePrefix}${invoiceId}`;
+        const current = await getSettingValue(companyId, key);
+        if (!current) return jsonResponse(response, 404, { error: 'No se encontró la factura.' });
+        const value = {
+            ...current,
+            status,
+            paidAt: status === 'Pagada' ? (current.paidAt || getCurrentPanamaDate()) : '',
+            updatedAt: new Date().toISOString()
+        };
+        await saveSettingValue(companyId, key, value);
+        return jsonResponse(response, 200, { invoice: { ...value, id: invoiceId, companyId } });
     }
     const platformTokenRoute = path.match(/^\/api\/platform\/companies\/([^/]+)\/payment-token$/);
     if (method === 'POST' && platformTokenRoute) {

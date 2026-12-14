@@ -1229,6 +1229,42 @@
             </section>
 
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Contratos de servicio</h2>
+                        <p class="mt-1 text-sm text-slate-500">Crea contratos para las empresas clientes, envíalos por correo y comparte su portal.</p>
+                    </div>
+                    <button type="button" onclick="toggleServiceContractForm()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Nuevo contrato</button>
+                </div>
+                <form id="service-contract-form" onsubmit="createServiceContract(event)" class="mt-4 hidden rounded-xl border border-slate-200 p-4">
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <label class="text-xs font-semibold text-slate-600">Empresa<select id="service-contract-company" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></select></label>
+                        <label class="text-xs font-semibold text-slate-600">Servicio / app<select id="service-contract-app" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option>Cenit</option><option>FacturaPro</option><option>Nexo</option><option>SGC</option><option>Otro</option></select></label>
+                        <label class="text-xs font-semibold text-slate-600">Título del contrato<input id="service-contract-title" maxlength="120" required placeholder="Ej. Suscripción FacturaPro Profesional" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">Monto<input id="service-contract-amount" type="number" min="0.01" step="0.01" required value="50" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">Moneda<select id="service-contract-currency" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option>USD</option><option>COP</option><option>MXN</option><option>EUR</option></select></label>
+                        <label class="text-xs font-semibold text-slate-600">Ciclo<select id="service-contract-cycle" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option>Mensual</option><option>Anual</option></select></label>
+                        <label class="text-xs font-semibold text-slate-600">Inicio<input id="service-contract-start" type="date" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">Fin (opcional)<input id="service-contract-end" type="date" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">Correo del cliente (opcional)<input id="service-contract-email" type="email" maxlength="254" placeholder="Si se deja vacío se usa el propietario" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-3">Descripción<textarea id="service-contract-description" rows="2" maxlength="2000" placeholder="Alcance del servicio contratado" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></textarea></label>
+                        <label class="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-3">Condiciones / cláusulas<textarea id="service-contract-clauses" rows="3" maxlength="4000" placeholder="Una condición por línea" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></textarea></label>
+                    </div>
+                    <div class="mt-3 flex justify-end gap-2">
+                        <button type="button" onclick="toggleServiceContractForm(false)" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                        <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Crear contrato</button>
+                    </div>
+                </form>
+                <div id="service-contracts-table" class="mt-4"></div>
+            </section>
+
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+                <h2 class="text-lg font-bold text-slate-900">Facturas de contrato</h2>
+                <p class="mt-1 text-sm text-slate-500">Facturas generadas para los contratos de servicio de cada empresa.</p>
+                <div id="service-invoices-table" class="mt-4"></div>
+            </section>
+
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
                 <h2 class="text-lg font-bold text-slate-900">Pagos reportados</h2>
                 <p class="mt-1 text-sm text-slate-500">Pagos recibidos desde Nexo, SGC, Cenit u otros servicios.</p>
                 <div id="platform-payments-table" class="mt-4"></div>
@@ -5527,19 +5563,25 @@
         let platformPaymentReports = [];
         let platformPaymentCompanies = [];
         let platformPaymentLinks = [];
+        let platformServiceContracts = [];
+        let platformServiceInvoices = [];
 
         async function loadPlatformPayments() {
             const container = document.getElementById('platform-payments-table');
             if (container) container.innerHTML = '<p class="p-6 text-center text-sm text-slate-500">Cargando pagos…</p>';
             try {
-                const [paymentsData, companiesData] = await Promise.all([
+                const [paymentsData, companiesData, contractsData] = await Promise.all([
                     apiRequest('/api/platform/payments'),
-                    apiRequest('/api/platform/companies')
+                    apiRequest('/api/platform/companies'),
+                    apiRequest('/api/platform/contracts')
                 ]);
                 platformPaymentReports = paymentsData.payments;
                 platformPaymentCompanies = companiesData.companies;
                 platformPaymentLinks = Array.isArray(paymentsData.links) ? paymentsData.links : [];
+                platformServiceContracts = Array.isArray(contractsData.contracts) ? contractsData.contracts : [];
+                platformServiceInvoices = Array.isArray(contractsData.invoices) ? contractsData.invoices : [];
                 renderPlatformPayments();
+                renderPlatformContracts();
             } catch (error) {
                 if (container) {
                     container.innerHTML = `<p class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">${escapeHtml(error.message)}</p>`;
@@ -5652,6 +5694,179 @@
                 const select = document.getElementById('platform-token-company');
                 if (select) select.value = result.company.id;
                 renderPlatformCompanyInfo();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        function toggleServiceContractForm(force) {
+            const form = document.getElementById('service-contract-form');
+            const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
+            form.classList.toggle('hidden', !show);
+            if (!show) return;
+            const select = document.getElementById('service-contract-company');
+            const current = select.value;
+            select.replaceChildren(new Option('Selecciona una empresa', ''));
+            platformPaymentCompanies.forEach(company => select.appendChild(new Option(`${company.name} · ${company.id}`, company.id)));
+            if (current) select.value = current;
+            document.getElementById('service-contract-start').value = getTodayISO();
+        }
+
+        async function createServiceContract(event) {
+            event.preventDefault();
+            const form = event.target;
+            const button = form.querySelector('button[type="submit"]');
+            if (button) button.disabled = true;
+            try {
+                await apiRequest('/api/platform/contracts', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        companyId: document.getElementById('service-contract-company').value,
+                        app: document.getElementById('service-contract-app').value,
+                        title: document.getElementById('service-contract-title').value.trim(),
+                        amount: Number(document.getElementById('service-contract-amount').value),
+                        currency: document.getElementById('service-contract-currency').value,
+                        billingCycle: document.getElementById('service-contract-cycle').value,
+                        startDate: document.getElementById('service-contract-start').value,
+                        endDate: document.getElementById('service-contract-end').value,
+                        clientEmail: document.getElementById('service-contract-email').value.trim(),
+                        description: document.getElementById('service-contract-description').value.trim(),
+                        clauses: document.getElementById('service-contract-clauses').value.trim()
+                    })
+                });
+                form.reset();
+                form.classList.add('hidden');
+                showToast('Contrato creado.', 'success');
+                await loadPlatformPayments();
+            } catch (error) {
+                showToast(error.message, 'error');
+            } finally {
+                if (button) button.disabled = false;
+            }
+        }
+
+        function renderPlatformContracts() {
+            const contractsContainer = document.getElementById('service-contracts-table');
+            const invoicesContainer = document.getElementById('service-invoices-table');
+            if (!contractsContainer || !invoicesContainer) return;
+            contractsContainer.innerHTML = platformServiceContracts.length === 0
+                ? '<p class="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Aún no hay contratos de servicio.</p>'
+                : `<div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[900px] text-left text-sm">
+                    <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Empresa</th><th class="px-3 py-2">Contrato</th><th class="px-3 py-2">Servicio</th><th class="px-3 py-2">Monto</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2 text-right">Acciones</th></tr></thead>
+                    <tbody class="divide-y divide-slate-100">${platformServiceContracts.map(contract => `<tr>
+                        <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(contract.companyName || '')}</strong><br><small class="text-slate-400">${escapeHtml(contract.companyId)}</small></td>
+                        <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(contract.title)}</strong><br><small class="text-slate-400">${formatDateReadable(contract.startDate)} – ${contract.endDate ? formatDateReadable(contract.endDate) : 'indefinido'}</small>${contract.sentTo ? `<br><small class="text-slate-400">Enviado a ${escapeHtml(contract.sentTo)}</small>` : ''}</td>
+                        <td class="px-3 py-3 text-xs text-slate-600">${escapeHtml(contract.app)}</td>
+                        <td class="px-3 py-3 text-xs font-bold text-slate-800">${formatUSD(contract.amount)}<br><small class="font-normal text-slate-400">/ ${contract.billingCycle === 'Anual' ? 'año' : 'mes'}</small></td>
+                        <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${contract.status === 'Activo' ? 'bg-emerald-50 text-emerald-700' : contract.status === 'Cancelado' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(contract.status)}</span></td>
+                        <td class="px-3 py-3 text-right"><div class="flex flex-wrap justify-end gap-1.5">
+                            <button type="button" onclick="emailServiceContract('${contract.id}','${contract.companyId}')" class="rounded bg-blue-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-blue-600">Enviar</button>
+                            <button type="button" onclick="shareServiceContract('${contract.id}','${contract.companyId}')" class="rounded border border-emerald-300 px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Portal</button>
+                            <button type="button" onclick="createServiceInvoice('${contract.id}','${contract.companyId}')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Factura</button>
+                            ${contract.status !== 'Activo' && contract.status !== 'Cancelado' ? `<button type="button" onclick="setServiceContractStatus('${contract.id}','${contract.companyId}','Activo')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Activar</button>` : ''}
+                            ${contract.status !== 'Cancelado' ? `<button type="button" onclick="setServiceContractStatus('${contract.id}','${contract.companyId}','Cancelado')" class="rounded border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50">Cancelar</button>` : ''}
+                        </div></td>
+                    </tr>`).join('')}</tbody>
+                </table></div>`;
+
+            invoicesContainer.innerHTML = platformServiceInvoices.length === 0
+                ? '<p class="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">Aún no hay facturas de contrato.</p>'
+                : `<div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[900px] text-left text-sm">
+                    <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Factura</th><th class="px-3 py-2">Empresa</th><th class="px-3 py-2">Período</th><th class="px-3 py-2">Monto</th><th class="px-3 py-2">Vence</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2 text-right">Acciones</th></tr></thead>
+                    <tbody class="divide-y divide-slate-100">${platformServiceInvoices.map(invoice => `<tr>
+                        <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(invoice.invoiceNumber)}</strong><br><small class="text-slate-400">${formatDateReadable(invoice.issueDate)}</small></td>
+                        <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(invoice.companyName || '')}</strong><br><small class="text-slate-400">${escapeHtml(invoice.companyId)}</small></td>
+                        <td class="px-3 py-3 text-xs text-slate-600">${escapeHtml(invoice.period)}</td>
+                        <td class="px-3 py-3 text-xs font-bold text-slate-800">${formatUSD(invoice.amount)}</td>
+                        <td class="px-3 py-3 text-xs text-slate-500">${formatDateReadable(invoice.dueDate)}</td>
+                        <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${invoice.status === 'Pagada' ? 'bg-emerald-50 text-emerald-700' : invoice.status === 'Anulada' ? 'bg-slate-100 text-slate-600' : invoice.status === 'Vencida' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(invoice.status)}</span></td>
+                        <td class="px-3 py-3 text-right">${invoice.status === 'Pendiente' || invoice.status === 'Vencida'
+                            ? `<div class="flex justify-end gap-1.5"><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Pagada')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Marcar pagada</button><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Anulada')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Anular</button></div>`
+                            : '<small class="text-slate-400">Sin acciones</small>'}</td>
+                    </tr>`).join('')}</tbody>
+                </table></div>`;
+        }
+
+        async function emailServiceContract(contractId, companyId) {
+            try {
+                const result = await apiRequest(
+                    `/api/platform/contracts/${encodeURIComponent(contractId)}/email`,
+                    { method: 'POST', body: JSON.stringify({ companyId }) }
+                );
+                showToast(`Contrato enviado a ${result.to}.`, 'success');
+                await loadPlatformPayments();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        async function shareServiceContract(contractId, companyId) {
+            try {
+                const result = await apiRequest(
+                    `/api/platform/contracts/${encodeURIComponent(contractId)}/share`,
+                    { method: 'POST', body: JSON.stringify({ companyId }) }
+                );
+                try {
+                    await navigator.clipboard.writeText(result.url);
+                    showToast('Enlace del portal copiado al portapapeles.', 'success');
+                } catch (clipboardError) {
+                    showToast('Enlace del portal generado.', 'success');
+                }
+                window.open(result.url, '_blank', 'noopener');
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        async function createServiceInvoice(contractId, companyId) {
+            const contract = platformServiceContracts.find(item => item.id === contractId && item.companyId === companyId);
+            if (!contract) return;
+            const period = prompt('Período de la factura (AAAA-MM):', getTodayISO().slice(0, 7));
+            if (period === null) return;
+            if (!/^\d{4}-\d{2}$/.test(period.trim())) {
+                showToast('El período debe tener el formato AAAA-MM.', 'error');
+                return;
+            }
+            const amount = prompt('Monto de la factura:', String(contract.amount));
+            if (amount === null) return;
+            const defaultDue = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
+            const dueDate = prompt('Fecha de vencimiento (AAAA-MM-DD):', defaultDue);
+            if (dueDate === null) return;
+            try {
+                await apiRequest(
+                    `/api/platform/contracts/${encodeURIComponent(contractId)}/invoices`,
+                    { method: 'POST', body: JSON.stringify({ companyId, period: period.trim(), amount: Number(amount), dueDate: dueDate.trim() }) }
+                );
+                showToast('Factura de contrato creada.', 'success');
+                await loadPlatformPayments();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        async function setServiceContractStatus(contractId, companyId, status) {
+            if (status === 'Cancelado' && !confirm('¿Cancelar este contrato? El cliente conservará el historial.')) return;
+            try {
+                await apiRequest(
+                    `/api/platform/contracts/${encodeURIComponent(contractId)}`,
+                    { method: 'PATCH', body: JSON.stringify({ companyId, status }) }
+                );
+                showToast('Contrato actualizado.', 'success');
+                await loadPlatformPayments();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        async function reviewServiceInvoice(invoiceId, companyId, status) {
+            if (status === 'Anulada' && !confirm('¿Anular esta factura?')) return;
+            try {
+                await apiRequest(
+                    `/api/platform/contract-invoices/${encodeURIComponent(invoiceId)}`,
+                    { method: 'PATCH', body: JSON.stringify({ companyId, status }) }
+                );
+                showToast('Factura actualizada.', 'success');
+                await loadPlatformPayments();
             } catch (error) {
                 showToast(error.message, 'error');
             }

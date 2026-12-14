@@ -562,6 +562,47 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         body: JSON.stringify({ companyId: platformCompanyId, token: 'incorrecto', service: 'Nexo' })
     });
     assert.equal(rejectedLink.status, 401);
+    const serviceContract = (await api('/api/platform/contracts', {
+        method: 'POST',
+        body: {
+            companyId: platformCompanyId,
+            app: 'FacturaPro',
+            title: 'Contrato de prueba',
+            amount: 100,
+            currency: 'USD',
+            billingCycle: 'Mensual',
+            startDate: '2026-12-01',
+            endDate: '',
+            clientEmail: 'cliente@example.test',
+            description: 'Servicio de prueba',
+            clauses: 'Condición 1'
+        },
+        expected: 201
+    })).contract;
+    assert.equal(serviceContract.companyName, 'Empresa inicial');
+    const serviceInvoice = (await api(`/api/platform/contracts/${serviceContract.id}/invoices`, {
+        method: 'POST',
+        body: { companyId: platformCompanyId, period: '2026-12', amount: 100, dueDate: '2026-12-20' },
+        expected: 201
+    })).invoice;
+    assert.equal(serviceInvoice.status, 'Pendiente');
+    const sharedService = await api(`/api/platform/contracts/${serviceContract.id}/share`, {
+        method: 'POST',
+        body: { companyId: platformCompanyId }
+    });
+    assert.match(sharedService.url, /\/portal-contrato\.html\?token=/);
+    const servicePortal = await fetch(`${baseUrl}/api/contract-portal?token=${encodeURIComponent(sharedService.token)}`);
+    assert.equal(servicePortal.status, 200);
+    const servicePortalData = await servicePortal.json();
+    assert.equal(servicePortalData.contract.description, 'Contrato de prueba');
+    assert.equal(servicePortalData.invoices.length, 1);
+    const serviceRecords = await api('/api/platform/contracts');
+    assert.ok(serviceRecords.contracts.some(item => item.id === serviceContract.id));
+    assert.ok(serviceRecords.invoices.some(item => item.id === serviceInvoice.id));
+    await api(`/api/platform/contract-invoices/${serviceInvoice.id}`, {
+        method: 'PATCH',
+        body: { companyId: platformCompanyId, status: 'Pagada' }
+    });
     const unauthorizedUser = {
         id: '99999999-0000-4000-8000-000000000001',
         email: 'not-allowed@example.test'
