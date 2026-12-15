@@ -622,6 +622,7 @@
                         <div class="flex items-center gap-2">
                             <span class="font-bold text-lg tracking-tight text-white">FacturaPro</span>
                             <span class="hidden rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300 sm:inline-flex">Panamá • USD</span>
+                            <span class="text-xs font-medium text-slate-400 lg:hidden">· <span id="mobile-view-title">Inicio</span></span>
                         </div>
                         <p class="text-xs text-slate-400 hidden sm:block">Gestión Comercial e ITBMS (7%)</p>
                     </div>
@@ -1162,6 +1163,11 @@
                     </div>
                 </div>
             </div>
+
+            <p id="payments-permissions-note" class="hidden items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+                <i data-lucide="lock" class="h-4 w-4 shrink-0"></i>
+                Solo el propietario o un administrador pueden editar los datos de pago de la empresa.
+            </p>
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -6074,6 +6080,16 @@
             document.body.classList.toggle('overflow-hidden', open && window.innerWidth < 1024);
         }
 
+        function applyPaymentsPermissions() {
+            const canEdit = ['owner', 'admin'].includes(currentCompany?.role);
+            document.querySelectorAll('#payments-view textarea').forEach(field => {
+                field.readOnly = !canEdit;
+                field.classList.toggle('opacity-60', !canEdit);
+                field.classList.toggle('cursor-not-allowed', !canEdit);
+            });
+            document.getElementById('payments-permissions-note')?.classList.toggle('hidden', canEdit);
+        }
+
         async function switchTab(tabName) {
             const generation = ++tabSwitchGeneration;
             try {
@@ -6147,6 +6163,8 @@
                 renderTeamMembers();
             } else if (tabName === 'plans') {
                 renderSubscriptionPortal();
+            } else if (tabName === 'payments') {
+                applyPaymentsPermissions();
             } else if (tabName === 'billing') {
                 if (!platformAdmin) {
                     showToast('Solo la administración de plataforma puede ver los cobros.', 'error');

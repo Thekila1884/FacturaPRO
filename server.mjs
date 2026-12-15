@@ -3894,6 +3894,9 @@ async function handleApi(request, response, url) {
         }
     }
     if (method === 'PUT' && path === '/api/settings/issuer') {
+        if (!['owner', 'admin'].includes(session.role)) {
+            return jsonResponse(response, 403, { error: 'Solo el propietario o un administrador puede editar los datos de pago de la empresa.' });
+        }
         const issuer = validateIssuer(await readJson(request));
         await saveIssuer(session, issuer);
         return jsonResponse(response, 200, { issuer });
