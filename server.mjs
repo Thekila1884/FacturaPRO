@@ -348,10 +348,11 @@ function validateInvoice(input) {
         }
         const qty = Number(item.qty);
         const price = Number(item.price);
-        if (!Number.isFinite(qty) || qty < 0 || qty > 1_000_000_000 ||
+        if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000_000 ||
             !Number.isFinite(price) || price < 0 || price > 1_000_000_000) {
-            fail('Las cantidades y precios deben ser números válidos no negativos.');
+            fail('Las cantidades deben ser mayores que cero y los precios números válidos no negativos.');
         }
+        if (!item.description.trim()) fail('Cada línea de la factura necesita una descripción.');
         return {
             id: String(item.id ?? randomBytes(8).toString('hex')).slice(0, 100),
             qty,
@@ -367,6 +368,7 @@ function validateInvoice(input) {
         if (typeof value !== 'string' || value.length > 1000) fail('Los datos del cliente no son válidos.');
         client[key] = value;
     }
+    if (!client.name.trim()) fail('Indica el cliente de la factura.');
     if (!['none', 'percent', 'fixed'].includes(input.discountType)) fail('El tipo de descuento no es válido.');
     const discountType = input.discountType;
     const discountValue = Number(input.discountValue ?? 0);

@@ -2879,6 +2879,21 @@
                 document.getElementById('inv-number').focus();
                 return;
             }
+            if (!document.getElementById('client-name').value.trim()) {
+                showToast('Selecciona o escribe el cliente de la factura.', 'error');
+                document.getElementById('client-name').focus();
+                return;
+            }
+            if (!Array.isArray(invoiceItems) || invoiceItems.length === 0) {
+                showToast('Agrega al menos una línea a la factura.', 'error');
+                return;
+            }
+            const invalidLine = invoiceItems.find(item =>
+                !String(item.description || '').trim() || !(Number(item.qty) > 0));
+            if (invalidLine) {
+                showToast('Cada línea necesita una descripción y una cantidad mayor que cero.', 'error');
+                return;
+            }
             if (document.getElementById('inv-status').value === 'Anulada' &&
                 !document.getElementById('inv-void-reason').value.trim()) {
                 showToast('Indica el motivo de anulación para guardar la factura.', 'error');
