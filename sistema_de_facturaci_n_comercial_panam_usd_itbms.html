@@ -6174,6 +6174,14 @@
             } else if (tabName === 'improvements') {
                 renderImprovements();
             }
+            const viewTitles = {
+                home: 'Inicio', editor: 'Generador y Ajustes', history: 'Historial y Facturas',
+                clients: 'Clientes', reports: 'Reportes', receivables: 'Por cobrar',
+                payments: 'Métodos de pago', billing: 'Cobros de clientes', contracts: 'Contratos',
+                plans: 'Planes', team: 'Equipo', improvements: 'Mejoras'
+            };
+            const mobileTitle = document.getElementById('mobile-view-title');
+            if (mobileTitle) mobileTitle.textContent = viewTitles[tabName] || 'FacturaPro';
             toggleAppSidebar(false);
             lucide.createIcons();
         }
