@@ -29,9 +29,9 @@
         .meta dd { margin: 5px 0 0; color: #172033; font-size: 13px; font-weight: 600; }
         h2 { margin: 0 0 12px; font-size: 17px; letter-spacing: -.03em; }
         .table-wrap { overflow-x: auto; border: 1px solid #eef2f6; border-radius: 12px; }
-        table { width: 100%; min-width: 620px; border-collapse: collapse; text-align: left; }
+        table { width: 100%; min-width: 680px; border-collapse: collapse; text-align: left; }
         th { padding: 9px 12px; background: #f8fafc; color: #94a3b8; font-size: 9px; letter-spacing: .7px; text-transform: uppercase; }
-        td { padding: 11px 12px; border-top: 1px solid #f1f5f9; color: #526176; font-size: 12px; }
+        td { padding: 11px 12px; border-top: 1px solid #f1f5f9; color: #526176; font-size: 12px; vertical-align: middle; }
         td strong { color: #172033; }
         .status { display: inline-block; border-radius: 999px; padding: 3px 9px; font-size: 10px; font-weight: 700; }
         .status.green { background: #ecfdf5; color: #047857; }
@@ -46,6 +46,33 @@
         .loading, .error { padding: 44px 28px; text-align: center; }
         .error h1 { margin: 0 0 8px; font-size: 20px; }
         .error p { margin: 0; color: #64748b; font-size: 13px; }
+
+        /* Modal de factura */
+        .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, .72); backdrop-filter: blur(4px); }
+        .modal-backdrop.hidden { display: none; }
+        .modal { width: min(720px, 100%); max-height: 92vh; overflow: auto; border-radius: 16px; background: #fff; box-shadow: 0 30px 80px #0f172a55; }
+        .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid #eef2f6; }
+        .modal-head h2 { margin: 0; font-size: 18px; }
+        .modal-body { display: grid; gap: 18px; padding: 20px 22px 24px; }
+        .modal h3 { margin: 0 0 8px; font-size: 13px; }
+        .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+        .detail-grid div { border: 1px solid #eef2f6; border-radius: 10px; padding: 10px 12px; }
+        .detail-grid dt { color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; }
+        .detail-grid dd { margin: 4px 0 0; font-size: 13px; font-weight: 600; }
+        .pay-box { border: 1px solid #d1fae5; border-radius: 10px; background: #f0fdf9; padding: 12px 14px; }
+        .pay-box ul { display: grid; gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; }
+        .pay-box li { color: #334155; font-size: 12px; }
+        .pay-box b { color: #047857; }
+        .form-field { display: grid; gap: 6px; color: #475569; font-size: 12px; font-weight: 600; }
+        .form-field textarea, .form-field input { border: 1px solid #dbe3ec; border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 13px; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 8px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .btn.primary { background: #059669; color: #fff; }
+        .btn.secondary { border: 1px solid #dbe3ec; background: #fff; color: #475569; }
+        .btn.small { padding: 5px 9px; font-size: 10px; }
+        .action-status { margin: 0; font-size: 12px; font-weight: 600; }
+        .action-status.ok { color: #047857; }
+        .action-status.err { color: #b91c1c; }
+        .note-box { border-left: 3px solid #10b981; border-radius: 6px; background: #f8fafc; padding: 8px 10px; color: #475569; font-size: 12px; }
         @media (max-width: 560px) { .section { padding: 20px 18px; } .hero { padding: 22px 18px; } }
     </style>
 </head>
@@ -70,9 +97,20 @@
         </footer>
     </div>
 
+    <div id="invoice-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="invoice-modal-title">
+        <div class="modal">
+            <div class="modal-head">
+                <h2 id="invoice-modal-title">Detalle de factura</h2>
+                <button type="button" class="btn secondary small" onclick="closeInvoice()">Cerrar</button>
+            </div>
+            <div id="invoice-modal-body" class="modal-body"></div>
+        </div>
+    </div>
+
     <script>
         const content = document.getElementById('content');
         const token = new URLSearchParams(window.location.search).get('token') || '';
+        let portalData = null;
 
         function escapeHtml(value) {
             return String(value ?? '')
@@ -84,8 +122,7 @@
         }
 
         function money(value) {
-            const amount = Number(value) || 0;
-            return new Intl.NumberFormat('es-PA', { style: 'currency', currency: 'USD' }).format(amount);
+            return new Intl.NumberFormat('es-PA', { style: 'currency', currency: 'USD' }).format(Number(value) || 0);
         }
 
         function readableDate(value) {
@@ -110,7 +147,14 @@
                 </div>`;
         }
 
+        function paymentInstructions() {
+            const issuer = portalData?.issuer || {};
+            const entries = Object.entries(issuer.paymentDetails || {}).filter(([, value]) => typeof value === 'string' && value.trim());
+            return { entries, ach: issuer.achDetails || '' };
+        }
+
         function render(data) {
+            portalData = data;
             const { contract, invoices, issuer } = data;
             const pending = invoices.filter(invoice => invoice.status === 'Pendiente' || invoice.status === 'Vencida');
             const pendingTotal = pending.reduce((sum, invoice) => sum + (Number(invoice.total) || 0), 0);
@@ -131,7 +175,7 @@
                     ${invoices.length === 0
                         ? '<p class="empty">Todavía no se han generado facturas para este contrato.</p>'
                         : `<div class="table-wrap"><table>
-                            <thead><tr><th>Factura</th><th>Concepto</th><th>Emisión</th><th>Vence</th><th>Total</th><th>Estado</th></tr></thead>
+                            <thead><tr><th>Factura</th><th>Concepto</th><th>Emisión</th><th>Vence</th><th>Total</th><th>Estado</th><th></th></tr></thead>
                             <tbody>${invoices.map(invoice => `
                                 <tr>
                                     <td><strong>${escapeHtml(invoice.number || '—')}</strong></td>
@@ -140,11 +184,171 @@
                                     <td>${readableDate(invoice.dueDate)}</td>
                                     <td><strong>${money(invoice.total)}</strong></td>
                                     <td><span class="status ${statusTone(invoice.status)}">${escapeHtml(invoice.status)}</span></td>
+                                    <td><button type="button" class="btn secondary small" data-invoice-id="${escapeHtml(invoice.id)}">Detalles</button></td>
                                 </tr>`).join('')}
                             </tbody>
                         </table></div>`}
                     <p style="margin:18px 0 0;color:#94a3b8;font-size:11px;line-height:1.6;">¿Dudas sobre una factura? Escribe a <a href="mailto:${escapeHtml(issuer.email || 'soporte@vendedores.site')}" style="color:#047857;font-weight:600;">${escapeHtml(issuer.email || 'soporte@vendedores.site')}</a>. Este enlace es personal; no lo compartas.</p>
                 </div>`;
+            content.querySelectorAll('[data-invoice-id]').forEach(button => {
+                button.addEventListener('click', () => openInvoice(button.dataset.invoiceId));
+            });
+        }
+
+        function openInvoice(invoiceId) {
+            const invoice = portalData?.invoices.find(item => item.id === invoiceId);
+            if (!invoice) return;
+            const issuer = portalData.issuer || {};
+            const { entries, ach } = paymentInstructions();
+            const modal = document.getElementById('invoice-modal');
+            document.getElementById('invoice-modal-title').textContent = `Factura ${invoice.number || ''}`.trim();
+            document.getElementById('invoice-modal-body').innerHTML = `
+                <div>
+                    <span class="status ${statusTone(invoice.status)}">${escapeHtml(invoice.status)}</span>
+                </div>
+                <dl class="detail-grid">
+                    <div><dt>Concepto</dt><dd>${escapeHtml(invoice.title)}</dd></div>
+                    <div><dt>Período</dt><dd>${escapeHtml(invoice.period || '—')}</dd></div>
+                    <div><dt>Emisión</dt><dd>${readableDate(invoice.date)}</dd></div>
+                    <div><dt>Vence</dt><dd>${readableDate(invoice.dueDate)}</dd></div>
+                    <div><dt>Total</dt><dd>${money(invoice.total)}</dd></div>
+                    <div><dt>Pagada</dt><dd>${invoice.paidAt ? readableDate(invoice.paidAt) : 'Pendiente'}</dd></div>
+                    <div><dt>Emisor</dt><dd>${escapeHtml(issuer.name)}${issuer.ruc ? ` · RUC ${escapeHtml(issuer.ruc)}${issuer.dv ? `-${escapeHtml(issuer.dv)}` : ''}` : ''}</dd></div>
+                    <div><dt>Contacto</dt><dd>${escapeHtml(issuer.email || '')}${issuer.phone ? ` · ${escapeHtml(issuer.phone)}` : ''}</dd></div>
+                </dl>
+                <div class="pay-box">
+                    <h3>Datos para realizar el pago</h3>
+                    ${entries.length || ach
+                        ? `<ul>${entries.map(([method, value]) => `<li><b>${escapeHtml(method)}:</b> ${escapeHtml(value)}</li>`).join('')}${ach ? `<li><b>ACH:</b> ${escapeHtml(ach)}</li>` : ''}</ul>`
+                        : '<p style="margin:6px 0 0;font-size:12px;color:#475569;">Solicita las instrucciones de pago a ' + escapeHtml(issuer.email || 'soporte@vendedores.site') + '.</p>'}
+                    ${issuer.address ? `<p style="margin:8px 0 0;font-size:11px;color:#64748b;">${escapeHtml(issuer.address)}</p>` : ''}
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <button type="button" class="btn primary" id="print-invoice">Descargar PDF / Imprimir</button>
+                </div>
+                ${invoice.correction ? `<div class="note-box"><b>Corrección solicitada:</b> ${escapeHtml(invoice.correction)}</div>` : ''}
+                ${invoice.receipt ? `<div class="note-box"><b>Comprobante recibido:</b> ${escapeHtml(invoice.receipt.name)}${invoice.receipt.uploadedAt ? ` · ${readableDate(invoice.receipt.uploadedAt)}` : ''}</div>` : ''}
+                <form id="correction-form" class="form-field">
+                    <label>¿Algo incorrecto en esta factura?
+                        <textarea id="correction-message" rows="3" maxlength="1000" placeholder="Describe qué debe corregirse (monto, fecha, concepto…)"></textarea>
+                    </label>
+                    <div><button type="submit" class="btn secondary">Solicitar corrección</button></div>
+                </form>
+                <form id="receipt-form" class="form-field">
+                    <label>Adjuntar comprobante de pago (PDF o imagen, máximo 1.5 MB)
+                        <input id="receipt-file" type="file" accept="application/pdf,image/png,image/jpeg,image/webp">
+                    </label>
+                    <div><button type="submit" class="btn secondary">Enviar comprobante</button></div>
+                </form>
+                <p id="action-status" class="action-status"></p>`;
+            modal.classList.remove('hidden');
+
+            document.getElementById('print-invoice').addEventListener('click', () => printInvoice(invoice));
+            document.getElementById('correction-form').addEventListener('submit', (event) => submitCorrection(event, invoice));
+            document.getElementById('receipt-form').addEventListener('submit', (event) => submitReceipt(event, invoice));
+        }
+
+        function closeInvoice() {
+            document.getElementById('invoice-modal').classList.add('hidden');
+        }
+
+        function setActionStatus(message, tone) {
+            const element = document.getElementById('action-status');
+            if (!element) return;
+            element.textContent = message;
+            element.className = `action-status ${tone || ''}`;
+        }
+
+        async function postPortalAction(payload) {
+            const response = await fetch('/api/contract-portal/action', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token, ...payload })
+            });
+            const result = await response.json().catch(() => null);
+            if (!response.ok) throw new Error(result?.error || 'No se pudo enviar la solicitud.');
+            return result;
+        }
+
+        async function submitCorrection(event, invoice) {
+            event.preventDefault();
+            const message = document.getElementById('correction-message').value.trim();
+            if (message.length < 5) { setActionStatus('Describe la corrección con al menos 5 caracteres.', 'err'); return; }
+            try {
+                await postPortalAction({ invoiceId: invoice.id, action: 'correction', message });
+                invoice.correction = message;
+                setActionStatus('Corrección enviada. El equipo de facturación la revisará.', 'ok');
+            } catch (error) {
+                setActionStatus(error.message, 'err');
+            }
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function submitReceipt(event, invoice) {
+            event.preventDefault();
+            const file = document.getElementById('receipt-file').files[0];
+            if (!file) { setActionStatus('Selecciona un archivo.', 'err'); return; }
+            if (file.size > 1_500_000) { setActionStatus('El archivo supera 1.5 MB.', 'err'); return; }
+            if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                setActionStatus('Solo se aceptan PDF, PNG, JPG o WEBP.', 'err');
+                return;
+            }
+            try {
+                const contentBase64 = await fileToBase64(file);
+                const result = await postPortalAction({
+                    invoiceId: invoice.id,
+                    action: 'receipt',
+                    fileName: file.name,
+                    contentType: file.type,
+                    contentBase64
+                });
+                invoice.receipt = result.receipt;
+                setActionStatus('Comprobante enviado. Gracias.', 'ok');
+            } catch (error) {
+                setActionStatus(error.message, 'err');
+            }
+        }
+
+        function printInvoice(invoice) {
+            const issuer = portalData?.issuer || {};
+            const { entries, ach } = paymentInstructions();
+            const printable = window.open('', '_blank');
+            if (!printable) return;
+            printable.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(invoice.number || 'Factura')}</title>
+                <style>
+                    body{font-family:Arial,Helvetica,sans-serif;color:#1e293b;margin:40px;}
+                    h1{font-size:22px;margin:0 0 4px} .muted{color:#64748b;font-size:12px}
+                    .head{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #059669;padding-bottom:16px;margin-bottom:20px}
+                    table{width:100%;border-collapse:collapse;margin-top:18px}
+                    th,td{padding:9px 8px;border-bottom:1px solid #e2e8f0;font-size:13px;text-align:left}
+                    .total{font-size:18px;font-weight:700;text-align:right;margin-top:14px}
+                    .box{border:1px solid #d1fae5;background:#f0fdf9;border-radius:8px;padding:12px;margin-top:20px;font-size:12px}
+                    .box b{color:#047857}
+                </style></head><body>
+                <div class="head">
+                    <div><h1>${escapeHtml(issuer.name)}</h1><div class="muted">${escapeHtml(issuer.email || '')}${issuer.phone ? ` · ${escapeHtml(issuer.phone)}` : ''}</div>${issuer.address ? `<div class="muted">${escapeHtml(issuer.address)}</div>` : ''}</div>
+                    <div style="text-align:right"><div style="font-weight:700;font-size:15px">Factura ${escapeHtml(invoice.number || '')}</div><div class="muted">Emitida: ${readableDate(invoice.date)}</div><div class="muted">Vence: ${readableDate(invoice.dueDate)}</div><div class="muted">Estado: ${escapeHtml(invoice.status)}</div></div>
+                </div>
+                <div><b>Cliente:</b> ${escapeHtml(portalData?.contract?.clientName || '')}</div>
+                <div class="muted">Contrato: ${escapeHtml(portalData?.contract?.description || '')}</div>
+                <table><thead><tr><th>Concepto</th><th>Período</th><th style="text-align:right">Total</th></tr></thead>
+                    <tbody><tr><td>${escapeHtml(invoice.title)}</td><td>${escapeHtml(invoice.period || '—')}</td><td style="text-align:right">${money(invoice.total)}</td></tr></tbody>
+                </table>
+                <div class="total">Total: ${money(invoice.total)}</div>
+                ${entries.length || ach ? `<div class="box"><b>Datos para pagar</b><ul>${entries.map(([method, value]) => `<li><b>${escapeHtml(method)}:</b> ${escapeHtml(value)}</li>`).join('')}${ach ? `<li><b>ACH:</b> ${escapeHtml(ach)}</li>` : ''}</ul></div>` : ''}
+                <p class="muted" style="margin-top:30px">Documento generado desde el portal del cliente de FacturaPro · Vendors, S.A. · vendedores.site</p>
+                </body></html>`);
+            printable.document.close();
+            printable.focus();
+            setTimeout(() => printable.print(), 400);
         }
 
         async function load() {
@@ -161,6 +365,13 @@
                 renderError(error.message || 'No se pudo cargar el contrato.');
             }
         }
+
+        document.getElementById('invoice-modal').addEventListener('click', (event) => {
+            if (event.target.id === 'invoice-modal') closeInvoice();
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeInvoice();
+        });
 
         load();
     </script>

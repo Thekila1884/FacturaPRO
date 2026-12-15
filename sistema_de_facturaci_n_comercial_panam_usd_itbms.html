@@ -1239,8 +1239,18 @@
                 <form id="service-contract-form" onsubmit="createServiceContract(event)" class="mt-4 hidden rounded-xl border border-slate-200 p-4">
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label class="text-xs font-semibold text-slate-600">Empresa<select id="service-contract-company" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></select></label>
-                        <label class="text-xs font-semibold text-slate-600">Servicio / app<select id="service-contract-app" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option>Cenit</option><option>FacturaPro</option><option>Nexo</option><option>SGC</option><option>Otro</option></select></label>
                         <label class="text-xs font-semibold text-slate-600">Título del contrato<input id="service-contract-title" maxlength="120" required placeholder="Ej. Suscripción FacturaPro Profesional" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <div class="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-3">
+                            Servicios / apps incluidos
+                            <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-normal text-slate-700">
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-app" value="Cenit"> Cenit</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-app" value="FacturaPro"> FacturaPro</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-app" value="Nexo"> Nexo</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-app" value="SGC"> SGC</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" id="service-contract-app-other-check" class="h-4 w-4 rounded border-slate-300 text-emerald-600"> Otro</label>
+                                <input id="service-contract-app-other" maxlength="60" placeholder="Escribe otra app" class="w-44 rounded-md border border-slate-300 bg-white p-2 text-sm font-normal">
+                            </div>
+                        </div>
                         <label class="text-xs font-semibold text-slate-600">Monto<input id="service-contract-amount" type="number" min="0.01" step="0.01" required value="50" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                         <label class="text-xs font-semibold text-slate-600">Moneda<select id="service-contract-currency" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option>USD</option><option>COP</option><option>MXN</option><option>EUR</option></select></label>
                         <label class="text-xs font-semibold text-slate-600">Ciclo<select id="service-contract-cycle" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option>Mensual</option><option>Anual</option></select></label>
@@ -1270,6 +1280,16 @@
                 <div id="platform-payments-table" class="mt-4"></div>
             </section>
         </section>
+
+        <div id="service-invoice-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm" onclick="if (event.target === this) closeServiceInvoiceModal()">
+            <section role="dialog" aria-modal="true" aria-labelledby="service-invoice-modal-title" class="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                <header class="flex items-start justify-between gap-4 border-b border-slate-200 p-5">
+                    <h2 id="service-invoice-modal-title" class="text-xl font-bold text-slate-900">Detalle de factura</h2>
+                    <button type="button" onclick="closeServiceInvoiceModal()" aria-label="Cerrar" class="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50">✕</button>
+                </header>
+                <div id="service-invoice-modal-body" class="max-h-[70vh] overflow-y-auto p-5"></div>
+            </section>
+        </div>
 
         <section id="contracts-view" class="hidden space-y-6">
             <div class="flex flex-wrap items-end justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
@@ -5729,11 +5749,25 @@
             const button = form.querySelector('button[type="submit"]');
             if (button) button.disabled = true;
             try {
+                const selectedApps = [...form.querySelectorAll('input[name="service-contract-app"]:checked')]
+                    .map(input => input.value)
+                    .filter(value => value !== 'Otro');
+                const otherApp = document.getElementById('service-contract-app-other').value.trim();
+                if (otherApp) {
+                    selectedApps.push(otherApp);
+                } else if (document.getElementById('service-contract-app-other-check').checked) {
+                    selectedApps.push('Otro');
+                }
+                if (selectedApps.length === 0) {
+                    showToast('Selecciona al menos un servicio o escribe uno.', 'error');
+                    if (button) button.disabled = false;
+                    return;
+                }
                 await apiRequest('/api/platform/contracts', {
                     method: 'POST',
                     body: JSON.stringify({
                         companyId: document.getElementById('service-contract-company').value,
-                        app: document.getElementById('service-contract-app').value,
+                        apps: selectedApps,
                         title: document.getElementById('service-contract-title').value.trim(),
                         amount: Number(document.getElementById('service-contract-amount').value),
                         currency: document.getElementById('service-contract-currency').value,
@@ -5785,15 +5819,18 @@
                 : `<div class="overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[900px] text-left text-sm">
                     <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Factura</th><th class="px-3 py-2">Empresa</th><th class="px-3 py-2">Período</th><th class="px-3 py-2">Monto</th><th class="px-3 py-2">Vence</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2 text-right">Acciones</th></tr></thead>
                     <tbody class="divide-y divide-slate-100">${platformServiceInvoices.map(invoice => `<tr>
-                        <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(invoice.invoiceNumber)}</strong><br><small class="text-slate-400">${formatDateReadable(invoice.issueDate)}</small></td>
+                        <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(invoice.invoiceNumber)}</strong><br><small class="text-slate-400">${formatDateReadable(invoice.issueDate)}</small>${invoice.correction ? '<br><span class="font-semibold text-amber-600">Corrección solicitada</span>' : ''}${invoice.receiptName ? '<br><span class="font-semibold text-emerald-600">Comprobante recibido</span>' : ''}</td>
                         <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(invoice.companyName || '')}</strong><br><small class="text-slate-400">${escapeHtml(invoice.companyId)}</small></td>
                         <td class="px-3 py-3 text-xs text-slate-600">${escapeHtml(invoice.period)}</td>
                         <td class="px-3 py-3 text-xs font-bold text-slate-800">${formatUSD(invoice.amount)}</td>
                         <td class="px-3 py-3 text-xs text-slate-500">${formatDateReadable(invoice.dueDate)}</td>
                         <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${invoice.status === 'Pagada' ? 'bg-emerald-50 text-emerald-700' : invoice.status === 'Anulada' ? 'bg-slate-100 text-slate-600' : invoice.status === 'Vencida' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(invoice.status)}</span></td>
-                        <td class="px-3 py-3 text-right">${invoice.status === 'Pendiente' || invoice.status === 'Vencida'
-                            ? `<div class="flex justify-end gap-1.5"><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Pagada')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Marcar pagada</button><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Anulada')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Anular</button></div>`
-                            : '<small class="text-slate-400">Sin acciones</small>'}</td>
+                        <td class="px-3 py-3 text-right"><div class="flex flex-wrap justify-end gap-1.5">
+                            <button type="button" onclick="openServiceInvoiceDetails('${invoice.id}','${invoice.companyId}')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Detalles</button>
+                            ${invoice.status === 'Pendiente' || invoice.status === 'Vencida'
+                                ? `<button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Pagada')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Marcar pagada</button><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Anulada')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Anular</button>`
+                                : ''}
+                        </div></td>
                     </tr>`).join('')}</tbody>
                 </table></div>`;
         }
@@ -5878,6 +5915,45 @@
                 );
                 showToast('Factura actualizada.', 'success');
                 await loadPlatformPayments();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        function closeServiceInvoiceModal() {
+            document.getElementById('service-invoice-modal').classList.add('hidden');
+        }
+
+        function openServiceInvoiceDetails(invoiceId, companyId) {
+            const invoice = platformServiceInvoices.find(item => item.id === invoiceId && item.companyId === companyId);
+            if (!invoice) return;
+            const detail = (label, value) => `<div><p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${label}</p><p class="mt-1 text-sm font-semibold text-slate-700">${value}</p></div>`;
+            document.getElementById('service-invoice-modal-title').textContent = `Factura ${invoice.invoiceNumber}`;
+            document.getElementById('service-invoice-modal-body').innerHTML = `
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    ${detail('Empresa', `${escapeHtml(invoice.companyName || '')}<br><small class="font-mono text-xs font-normal text-slate-400">${escapeHtml(invoice.companyId)}</small>`)}
+                    ${detail('Período', escapeHtml(invoice.period))}
+                    ${detail('Monto', formatUSD(invoice.amount))}
+                    ${detail('Emisión', formatDateReadable(invoice.issueDate))}
+                    ${detail('Vence', formatDateReadable(invoice.dueDate))}
+                    ${detail('Estado', escapeHtml(invoice.status))}
+                </div>
+                ${invoice.correction ? `<div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><b>Corrección solicitada:</b> ${escapeHtml(invoice.correction)}</div>` : ''}
+                ${invoice.receiptName ? `<div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"><span><b>Comprobante:</b> ${escapeHtml(invoice.receiptName)}</span><button type="button" onclick="downloadServiceReceipt('${invoice.id}','${invoice.companyId}')" class="rounded border border-emerald-300 bg-white px-2 py-1 text-xs font-bold text-emerald-700 hover:bg-emerald-100">Ver comprobante</button></div>` : ''}
+                ${!invoice.correction && !invoice.receiptName ? '<p class="mt-4 text-sm text-slate-500">El cliente no ha enviado correcciones ni comprobantes para esta factura.</p>' : ''}`;
+            document.getElementById('service-invoice-modal').classList.remove('hidden');
+        }
+
+        async function downloadServiceReceipt(invoiceId, companyId) {
+            try {
+                const result = await apiRequest(`/api/platform/contract-invoices/${encodeURIComponent(invoiceId)}/receipt?companyId=${encodeURIComponent(companyId)}`);
+                const binary = atob(result.contentBase64);
+                const bytes = new Uint8Array(binary.length);
+                for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+                const blob = new Blob([bytes], { type: result.contentType || 'application/octet-stream' });
+                const objectUrl = URL.createObjectURL(blob);
+                window.open(objectUrl, '_blank', 'noopener');
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
             } catch (error) {
                 showToast(error.message, 'error');
             }

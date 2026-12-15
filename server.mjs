@@ -1150,10 +1150,39 @@ async function getContractShareByToken(token) {
     };
 }
 
+async function getInvoiceAnnotations(session) {
+    const [noteRows, receiptRows] = await Promise.all([
+        getSettingsRowsByPrefix('contract-invoice-note:', session),
+        getSettingsRowsByPrefix('contract-invoice-receipt:', session)
+    ]);
+    const notes = new Map(noteRows.map(row => [String(row.key).slice('contract-invoice-note:'.length), row.value]));
+    const receipts = new Map(receiptRows.map(row => [String(row.key).slice('contract-invoice-receipt:'.length), row.value]));
+    return {
+        correctionFor: id => typeof notes.get(id)?.message === 'string' ? notes.get(id).message : '',
+        receiptFor: id => receipts.has(id)
+            ? { name: String(receipts.get(id).fileName || ''), uploadedAt: String(receipts.get(id).uploadedAt || '') }
+            : null
+    };
+}
+
+function safeIssuerData(issuer) {
+    return {
+        name: issuer.name || 'FacturaPro',
+        ruc: issuer.ruc || '',
+        dv: issuer.dv || '',
+        phone: issuer.phone || '',
+        email: issuer.email || '',
+        address: issuer.address || '',
+        paymentDetails: issuer.paymentDetails && typeof issuer.paymentDetails === 'object' ? issuer.paymentDetails : {},
+        achDetails: typeof issuer.achDetails === 'string' ? issuer.achDetails : ''
+    };
+}
+
 async function getContractPortalData(token) {
     const share = await getContractShareByToken(token);
     if (!share) return null;
     const session = { companyId: share.companyId, system: true };
+    const annotations = await getInvoiceAnnotations(session);
     if (share.kind === 'service') {
         const contract = await getSettingValue(share.companyId, `${serviceContractPrefix}${share.contractId}`);
         if (!contract) return null;
@@ -1163,29 +1192,28 @@ async function getContractPortalData(token) {
         ]);
         const serviceInvoices = invoiceRows
             .filter(row => row.value?.contractId === share.contractId)
-            .map(row => ({
-                id: String(row.key).slice(serviceInvoicePrefix.length),
-                number: row.value.invoiceNumber || '',
-                title: `Factura de contrato · ${row.value.period || ''}`,
-                date: row.value.issueDate || '',
-                dueDate: row.value.dueDate || '',
-                status: row.value.status || 'Pendiente',
-                total: Number(row.value.amount) || 0,
-                paidAt: row.value.paidAt || ''
-            }))
+            .map(row => {
+                const id = String(row.key).slice(serviceInvoicePrefix.length);
+                return {
+                    id,
+                    number: row.value.invoiceNumber || '',
+                    title: `Factura de contrato · ${row.value.period || ''}`,
+                    period: row.value.period || '',
+                    date: row.value.issueDate || '',
+                    dueDate: row.value.dueDate || '',
+                    status: row.value.status || 'Pendiente',
+                    total: Number(row.value.amount) || 0,
+                    paidAt: row.value.paidAt || '',
+                    correction: annotations.correctionFor(id),
+                    receipt: annotations.receiptFor(id)
+                };
+            })
             .sort((a, b) => String(b.date).localeCompare(String(a.date)));
         const pending = serviceInvoices
             .filter(invoice => invoice.status === 'Pendiente' || invoice.status === 'Vencida')
             .sort((a, b) => String(a.dueDate).localeCompare(String(b.dueDate)));
         return {
-            issuer: {
-                name: issuer.name || 'FacturaPro',
-                ruc: issuer.ruc || '',
-                dv: issuer.dv || '',
-                phone: issuer.phone || '',
-                email: issuer.email || '',
-                address: issuer.address || ''
-            },
+            issuer: safeIssuerData(issuer),
             contract: {
                 id: share.contractId,
                 clientName: contract.companyName || '',
@@ -1208,14 +1236,7 @@ async function getContractPortalData(token) {
         getContractCharges(session, share.contractId)
     ]);
     return {
-        issuer: {
-            name: issuer.name || 'FacturaPro',
-            ruc: issuer.ruc || '',
-            dv: issuer.dv || '',
-            phone: issuer.phone || '',
-            email: issuer.email || '',
-            address: issuer.address || ''
-        },
+        issuer: safeIssuerData(issuer),
         contract: {
             id: share.contractId,
             clientName: contract.clientName || '',
@@ -1233,11 +1254,14 @@ async function getContractPortalData(token) {
                 id: invoice.id,
                 number: invoice.number || '',
                 title: invoice.title || 'Factura de contrato',
+                period: invoice.date ? invoice.date.slice(0, 7) : '',
                 date: invoice.date || '',
                 dueDate: invoice.dueDate || '',
                 status: invoice.status || 'Emitida',
                 total: invoice.totals?.grandTotal ?? 0,
-                paidAt: invoice.paidAt || ''
+                paidAt: invoice.paidAt || '',
+                correction: annotations.correctionFor(invoice.id),
+                receipt: annotations.receiptFor(invoice.id)
             }))
             .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     };
@@ -2737,12 +2761,23 @@ async function listServiceContracts() {
 }
 
 async function listServiceInvoices() {
-    const rows = await listServiceRecords(serviceInvoicePrefix);
-    return rows.map(row => ({
-        ...(row.value && typeof row.value === 'object' ? row.value : {}),
-        id: String(row.key).slice(serviceInvoicePrefix.length),
-        companyId: row.empresa_id
-    })).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    const [rows, noteRows, receiptRows] = await Promise.all([
+        listServiceRecords(serviceInvoicePrefix),
+        listServiceRecords('contract-invoice-note:'),
+        listServiceRecords('contract-invoice-receipt:')
+    ]);
+    const notes = new Map(noteRows.map(row => [String(row.key).slice('contract-invoice-note:'.length), row.value]));
+    const receipts = new Map(receiptRows.map(row => [String(row.key).slice('contract-invoice-receipt:'.length), row.value]));
+    return rows.map(row => {
+        const id = String(row.key).slice(serviceInvoicePrefix.length);
+        return {
+            ...(row.value && typeof row.value === 'object' ? row.value : {}),
+            id,
+            companyId: row.empresa_id,
+            correction: typeof notes.get(id)?.message === 'string' ? notes.get(id).message : '',
+            receiptName: typeof receipts.get(id)?.fileName === 'string' ? receipts.get(id).fileName : ''
+        };
+    }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
 }
 
 async function getCompanyOwnerEmail(companyId) {
@@ -2775,9 +2810,21 @@ function validateServiceContract(input, companyName) {
     if (clientEmail && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clientEmail) || clientEmail.length > 254)) {
         fail('El correo del cliente no es válido.');
     }
+    const rawApps = Array.isArray(input.apps)
+        ? input.apps
+        : typeof input.app === 'string' && input.app
+            ? input.app.split('·').map(value => value.trim()).filter(Boolean)
+            : [];
+    const apps = [...new Set(rawApps
+        .filter(value => typeof value === 'string')
+        .map(value => value.trim())
+        .filter(Boolean))].slice(0, 10);
+    if (!apps.length) fail('Selecciona al menos un servicio.');
+    if (apps.some(value => value.length > 40)) fail('El nombre de un servicio es demasiado largo.');
     return {
         companyName,
-        app: SERVICE_APPS.includes(input.app) ? input.app : 'Otro',
+        apps,
+        app: apps.join(' · '),
         title,
         amount: roundedAmount,
         currency: ['USD', 'COP', 'MXN', 'EUR'].includes(input.currency) ? input.currency : 'USD',
@@ -3065,6 +3112,66 @@ async function handleApi(request, response, url) {
         const data = await getContractPortalData(token);
         if (!data) return jsonResponse(response, 404, { error: 'El enlace del contrato no es válido o expiró.' });
         return jsonResponse(response, 200, data);
+    }
+    if (method === 'POST' && path === '/api/contract-portal/action') {
+        const body = await readJson(request);
+        const share = await getContractShareByToken(typeof body.token === 'string' ? body.token : '');
+        if (!share) return jsonResponse(response, 404, { error: 'El enlace del contrato no es válido o expiró.' });
+        const invoiceId = typeof body.invoiceId === 'string' ? body.invoiceId.trim() : '';
+        if (!/^[A-Za-z0-9_-]{1,128}$/.test(invoiceId)) {
+            return jsonResponse(response, 400, { error: 'Factura no válida.' });
+        }
+        const portalSession = { companyId: share.companyId, system: true };
+        if (share.kind === 'service') {
+            const rows = await getSettingsRowsByPrefix(serviceInvoicePrefix, portalSession);
+            const row = rows.find(item => String(item.key).slice(serviceInvoicePrefix.length) === invoiceId);
+            if (!row || row.value?.contractId !== share.contractId) {
+                return jsonResponse(response, 404, { error: 'No se encontró la factura.' });
+            }
+        } else {
+            const invoice = await getInvoice(portalSession, invoiceId);
+            if (!invoice || invoice.automaticContract?.contractId !== share.contractId) {
+                return jsonResponse(response, 404, { error: 'No se encontró la factura.' });
+            }
+        }
+        const forwarded = typeof request.headers['x-forwarded-for'] === 'string'
+            ? request.headers['x-forwarded-for'].split(',')[0].trim()
+            : '';
+        const action = body.action === 'correction' || body.action === 'receipt' ? body.action : '';
+        if (!action) return jsonResponse(response, 400, { error: 'Acción no válida.' });
+        if (!paymentRateAllowed(`portal-${action}`, forwarded || request.socket?.remoteAddress || 'unknown')) {
+            return jsonResponse(response, 429, { error: 'Espera un minuto antes de enviar otra solicitud.' });
+        }
+        if (action === 'correction') {
+            const message = typeof body.message === 'string' ? body.message.trim() : '';
+            if (message.length < 5 || message.length > 1000) {
+                return jsonResponse(response, 400, { error: 'Describe la corrección (5 a 1000 caracteres).' });
+            }
+            await saveSettingValue(share.companyId, `contract-invoice-note:${invoiceId}`, {
+                message,
+                createdAt: new Date().toISOString()
+            });
+            return jsonResponse(response, 200, { saved: true, correction: message });
+        }
+        if (action === 'receipt') {
+            const fileName = typeof body.fileName === 'string' ? body.fileName.trim().slice(0, 255) : '';
+            const contentType = typeof body.contentType === 'string' ? body.contentType : '';
+            const contentBase64 = typeof body.contentBase64 === 'string' ? body.contentBase64 : '';
+            if (!fileName || !['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(contentType)) {
+                return jsonResponse(response, 400, { error: 'Adjunta un PDF o una imagen válidos.' });
+            }
+            const fileBuffer = Buffer.from(contentBase64, 'base64');
+            if (!fileBuffer.length || fileBuffer.length > 1_500_000) {
+                return jsonResponse(response, 400, { error: 'El comprobante debe pesar como máximo 1.5 MB.' });
+            }
+            const uploadedAt = new Date().toISOString();
+            await Promise.all([
+                saveSettingValue(share.companyId, `contract-invoice-receipt:${invoiceId}`, { fileName, contentType, uploadedAt }),
+                saveSettingValue(share.companyId, `contract-invoice-receipt-file:${invoiceId}`, { fileName, contentType, contentBase64 })
+            ]);
+            return jsonResponse(response, 200, { saved: true, receipt: { fileName, uploadedAt } });
+        }
+        return jsonResponse(response, 400, { error: 'Acción no válida.' });
     }
     if (method === 'POST' && path === '/api/payment-intake') {
         const body = await readJson(request);
@@ -3413,6 +3520,17 @@ async function handleApi(request, response, url) {
         };
         await saveSettingValue(companyId, key, value);
         return jsonResponse(response, 200, { invoice: { ...value, id: invoiceId, companyId } });
+    }
+    const platformInvoiceReceiptRoute = path.match(/^\/api\/platform\/contract-invoices\/([^/]+)\/receipt$/);
+    if (method === 'GET' && platformInvoiceReceiptRoute) {
+        requirePlatformAdmin(session);
+        const invoiceId = decodeURIComponent(platformInvoiceReceiptRoute[1]);
+        if (!/^[a-f0-9]{20}$/.test(invoiceId)) return jsonResponse(response, 400, { error: 'Factura no válida.' });
+        const companyId = url.searchParams.get('companyId') || '';
+        if (!companyId) return jsonResponse(response, 400, { error: 'Indica la empresa de la factura.' });
+        const receipt = await getSettingValue(companyId, `contract-invoice-receipt-file:${invoiceId}`);
+        if (!receipt) return jsonResponse(response, 404, { error: 'Esta factura no tiene comprobante.' });
+        return jsonResponse(response, 200, receipt);
     }
     const platformTokenRoute = path.match(/^\/api\/platform\/companies\/([^/]+)\/payment-token$/);
     if (method === 'POST' && platformTokenRoute) {

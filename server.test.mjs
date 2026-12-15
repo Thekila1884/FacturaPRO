@@ -599,6 +599,38 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     const serviceRecords = await api('/api/platform/contracts');
     assert.ok(serviceRecords.contracts.some(item => item.id === serviceContract.id));
     assert.ok(serviceRecords.invoices.some(item => item.id === serviceInvoice.id));
+    const correctionResponse = await fetch(`${baseUrl}/api/contract-portal/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            token: sharedService.token,
+            invoiceId: serviceInvoice.id,
+            action: 'correction',
+            message: 'El monto no coincide con lo acordado'
+        })
+    });
+    assert.equal(correctionResponse.status, 200);
+    const receiptResponse = await fetch(`${baseUrl}/api/contract-portal/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            token: sharedService.token,
+            invoiceId: serviceInvoice.id,
+            action: 'receipt',
+            fileName: 'comprobante.pdf',
+            contentType: 'application/pdf',
+            contentBase64: Buffer.from('comprobante de prueba').toString('base64')
+        })
+    });
+    assert.equal(receiptResponse.status, 200);
+    const portalAfterActions = await (await fetch(`${baseUrl}/api/contract-portal?token=${encodeURIComponent(sharedService.token)}`)).json();
+    assert.equal(portalAfterActions.invoices[0].correction, 'El monto no coincide con lo acordado');
+    assert.equal(portalAfterActions.invoices[0].receipt.name, 'comprobante.pdf');
+    const invoiceWithNotes = (await api('/api/platform/contracts')).invoices.find(item => item.id === serviceInvoice.id);
+    assert.equal(invoiceWithNotes.correction, 'El monto no coincide con lo acordado');
+    assert.equal(invoiceWithNotes.receiptName, 'comprobante.pdf');
+    const receiptDownload = await api(`/api/platform/contract-invoices/${serviceInvoice.id}/receipt?companyId=${platformCompanyId}`);
+    assert.equal(receiptDownload.fileName, 'comprobante.pdf');
     await api(`/api/platform/contract-invoices/${serviceInvoice.id}`, {
         method: 'PATCH',
         body: { companyId: platformCompanyId, status: 'Pagada' }
