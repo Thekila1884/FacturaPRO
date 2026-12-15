@@ -55,7 +55,7 @@ test('plans module shows the three monthly plans and is reachable from navigatio
             .flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );
     elements['header-print-button'] = makeElement();
-    ['app-sidebar', 'app-sidebar-backdrop', 'mejoras-view', 'tab-btn-improvements', 'billing-view', 'tab-btn-billing'].forEach(id => { elements[id] = makeElement(); });
+    ['app-sidebar', 'app-sidebar-backdrop', 'mejoras-view', 'tab-btn-improvements', 'billing-view', 'tab-btn-billing', 'mobile-view-title'].forEach(id => { elements[id] = makeElement(); });
     [
         'subscription-summary', 'subscription-total', 'subscription-payment-history',
         'subscription-request-list', 'sub-cenit-state', 'sub-cenit-url',
