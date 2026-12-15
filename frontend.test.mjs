@@ -68,7 +68,7 @@ test('plans module shows the three monthly plans and is reachable from navigatio
 
     assert.equal(elements['plans-view'].classList.hidden, false);
     assert.equal(elements['home-view'].classList.hidden, true);
-    assert.match(elements['tab-btn-plans'].className, /bg-emerald-600/);
+    assert.match(elements['tab-btn-plans'].className, /bg-emerald-700/);
     assert.equal(elements['header-print-button'].classList.hidden, true);
 });
 
