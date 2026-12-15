@@ -1247,6 +1247,7 @@ async function getContractPortalData(token) {
             clientName: contract.clientName || '',
             description: contract.description || '',
             services: [],
+            paymentMethod: contract.paymentMethod || '',
             startDate: getContractStartDate(contract),
             endDate: getContractEndDate(contract),
             billingIntervalDays: Number(contract.billingIntervalDays || 30),

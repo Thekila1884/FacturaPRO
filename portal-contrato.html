@@ -73,6 +73,17 @@
         .action-status.ok { color: #047857; }
         .action-status.err { color: #b91c1c; }
         .note-box { border-left: 3px solid #10b981; border-radius: 6px; background: #f8fafc; padding: 8px 10px; color: #475569; font-size: 12px; }
+        .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 20px; }
+        .dashboard-card { border: 1px solid #eef2f6; border-radius: 12px; padding: 14px; background: #fbfdff; }
+        .dashboard-card span { color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
+        .dashboard-card strong { display: block; margin-top: 6px; font-size: 22px; letter-spacing: -.04em; }
+        .dashboard-card small { color: #94a3b8; font-size: 10px; }
+        .dashboard-card.pending strong { color: #b45309; }
+        .dashboard-card.paid strong { color: #047857; }
+        .dashboard-card.overdue strong { color: #b91c1c; }
+        .filter-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+        .filter-chip { border: 1px solid #e2e8f0; border-radius: 999px; background: #fff; color: #64748b; padding: 6px 12px; font-size: 11px; font-weight: 700; cursor: pointer; }
+        .filter-chip.active { border-color: #047857; background: #047857; color: #fff; }
         .chip { display: inline-block; margin: 2px 4px 2px 0; border-radius: 999px; background: #ecfdf5; color: #047857; padding: 2px 8px; font-size: 10px; font-weight: 700; }
         .services-line { margin: 0 0 18px; color: #64748b; font-size: 12px; }
 
@@ -191,11 +202,25 @@
             return { entries, ach: issuer.achDetails || '' };
         }
 
+        let invoiceFilter = 'all';
+
         function render(data) {
             portalData = data;
             const { contract, invoices, issuer } = data;
-            const pending = invoices.filter(invoice => invoice.status === 'Pendiente' || invoice.status === 'Vencida');
-            const pendingTotal = pending.reduce((sum, invoice) => sum + (Number(invoice.total) || 0), 0);
+            const today = new Date().toISOString().slice(0, 10);
+            const paid = invoices.filter(invoice => invoice.status === 'Pagada');
+            const overdue = invoices.filter(invoice => !['Pagada', 'Anulada'].includes(invoice.status) && invoice.dueDate && invoice.dueDate < today);
+            const pending = invoices.filter(invoice => !['Pagada', 'Anulada'].includes(invoice.status));
+            const sum = (rows) => rows.reduce((total, invoice) => total + (Number(invoice.total) || 0), 0);
+            const visibleInvoices = invoiceFilter === 'pending' ? pending
+                : invoiceFilter === 'paid' ? paid
+                    : invoiceFilter === 'overdue' ? overdue : invoices;
+            const filters = [
+                ['all', 'Todas', invoices.length],
+                ['pending', 'Pendientes', pending.length],
+                ['paid', 'Pagadas', paid.length],
+                ['overdue', 'Vencidas', overdue.length]
+            ];
             content.innerHTML = `
                 <div class="hero">
                     <p class="eyebrow">${escapeHtml(issuer.name)} · Contrato de servicio</p>
@@ -203,22 +228,33 @@
                     <p>Hola ${escapeHtml(contract.clientName || 'cliente')}, este es el resumen de tu contrato y las facturas asociadas.</p>
                 </div>
                 <div class="section">
+                    <div class="dashboard">
+                        <div class="dashboard-card"><span>Total facturado</span><strong>${money(sum(invoices))}</strong><small>${invoices.length} factura(s)</small></div>
+                        <div class="dashboard-card pending"><span>Pendiente</span><strong>${money(sum(pending))}</strong><small>${pending.length} por pagar</small></div>
+                        <div class="dashboard-card paid"><span>Pagado</span><strong>${money(sum(paid))}</strong><small>${paid.length} pagada(s)</small></div>
+                        <div class="dashboard-card overdue"><span>Vencido</span><strong>${money(sum(overdue))}</strong><small>${overdue.length} vencida(s)</small></div>
+                    </div>
                     <dl class="meta">
                         <div><dt>Plan</dt><dd>${contract.defaultChargeAmount ? `${money(contract.defaultChargeAmount)} · cada ${Number(contract.billingIntervalDays) || 30} días` : 'Según factura'}</dd></div>
                         <div><dt>Vigencia</dt><dd>${readableDate(contract.startDate)} – ${contract.endDate ? readableDate(contract.endDate) : 'Indefinida'}</dd></div>
                         <div><dt>Próximo cobro</dt><dd>${contract.collectionStartedAt ? readableDate(contract.nextChargeDate) : 'Aún no iniciado'}</dd></div>
-                        <div><dt>Saldo pendiente</dt><dd>${money(pendingTotal)}</dd></div>
+                        <div><dt>Método de pago</dt><dd>${contract.paymentMethod ? escapeHtml(contract.paymentMethod) : 'Ver instrucciones en cada factura'}</dd></div>
                     </dl>
                     ${contract.services?.length ? `<p class="services-line">Servicios: ${contract.services.map(service => `<span class="chip">${escapeHtml(service)}</span>`).join('')}</p>` : ''}
                     <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;">
                         <button type="button" class="btn secondary" id="print-contract">PDF del contrato</button>
                     </div>
-                    <h2>Facturas del contrato</h2>
-                    ${invoices.length === 0
-                        ? '<p class="empty">Todavía no se han generado facturas para este contrato.</p>'
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
+                        <h2 style="margin:0">Facturas del contrato</h2>
+                        <div class="filter-row" style="margin:0">
+                            ${filters.map(([value, label, count]) => `<button type="button" class="filter-chip ${invoiceFilter === value ? 'active' : ''}" data-filter="${value}">${label} · ${count}</button>`).join('')}
+                        </div>
+                    </div>
+                    ${visibleInvoices.length === 0
+                        ? '<p class="empty">No hay facturas en este estado.</p>'
                         : `<div class="table-wrap"><table>
                             <thead><tr><th>Factura</th><th>Concepto</th><th>Emisión</th><th>Vence</th><th>Total</th><th>Estado</th><th></th></tr></thead>
-                            <tbody>${invoices.map(invoice => `
+                            <tbody>${visibleInvoices.map(invoice => `
                                 <tr>
                                     <td><strong>${escapeHtml(invoice.number || '—')}</strong></td>
                                     <td>${escapeHtml(invoice.title)}</td>
@@ -234,6 +270,12 @@
                 </div>`;
             content.querySelectorAll('[data-invoice-id]').forEach(button => {
                 button.addEventListener('click', () => openInvoice(button.dataset.invoiceId));
+            });
+            content.querySelectorAll('[data-filter]').forEach(button => {
+                button.addEventListener('click', () => {
+                    invoiceFilter = button.dataset.filter;
+                    render(portalData);
+                });
             });
             document.getElementById('print-contract')?.addEventListener('click', printContract);
         }
@@ -263,9 +305,10 @@
                 </dl>
                 <div class="pay-box">
                     <h3>Datos para realizar el pago</h3>
+                    ${contract.paymentMethod ? `<p style="margin:6px 0 0;font-size:12px;color:#334155;"><b>Método:</b> ${escapeHtml(contract.paymentMethod)}</p>` : ''}
                     ${entries.length || ach
                         ? `<ul>${entries.map(([method, value]) => `<li><b>${escapeHtml(method)}:</b> ${escapeHtml(value)}</li>`).join('')}${ach ? `<li><b>ACH:</b> ${escapeHtml(ach)}</li>` : ''}</ul>`
-                        : '<p style="margin:6px 0 0;font-size:12px;color:#475569;">Solicita las instrucciones de pago a ' + escapeHtml(issuer.email || 'soporte@vendedores.site') + '.</p>'}
+                        : `<p style="margin:6px 0 0;font-size:12px;color:#475569;">Aún no hay datos de pago configurados. El administrador puede agregarlos en FacturaPro → Métodos de pago; mientras tanto escribe a ${escapeHtml(issuer.email || 'soporte@vendedores.site')}.</p>`}
                     ${issuer.address ? `<p style="margin:8px 0 0;font-size:11px;color:#64748b;">${escapeHtml(issuer.address)}</p>` : ''}
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -393,9 +436,13 @@
 
         function paymentBlock() {
             const { entries, ach } = paymentInstructions();
-            if (!entries.length && !ach) return '';
+            const method = portalData?.contract?.paymentMethod;
+            if (!entries.length && !ach) {
+                return `<section class="doc-pay"><h3>Datos para realizar el pago</h3>${method ? `<p><b>Método:</b> ${escapeHtml(method)}</p>` : ''}<p>Escríbenos a ${escapeHtml(portalData?.issuer?.email || 'soporte@vendedores.site')} para recibir las instrucciones de pago.</p></section>`;
+            }
             return `<section class="doc-pay"><h3>Datos para realizar el pago</h3>
-                ${entries.map(([method, value]) => `<p><b>${escapeHtml(method)}:</b> ${escapeHtml(value)}</p>`).join('')}
+                ${method ? `<p><b>Método:</b> ${escapeHtml(method)}</p>` : ''}
+                ${entries.map(([entryMethod, value]) => `<p><b>${escapeHtml(entryMethod)}:</b> ${escapeHtml(value)}</p>`).join('')}
                 ${ach ? `<p><b>ACH:</b> ${escapeHtml(ach)}</p>` : ''}
             </section>`;
         }
