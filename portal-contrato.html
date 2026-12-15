@@ -50,29 +50,34 @@
         /* Modal de factura */
         .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, .72); backdrop-filter: blur(4px); }
         .modal-backdrop.hidden { display: none; }
-        .modal { width: min(720px, 100%); max-height: 92vh; overflow: auto; border-radius: 16px; background: #fff; box-shadow: 0 30px 80px #0f172a55; }
-        .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid #eef2f6; }
-        .modal-head h2 { margin: 0; font-size: 18px; }
+        .modal { width: min(720px, 100%); max-height: 94vh; overflow-y: auto; overflow-x: hidden; border-radius: 16px; background: #0b1220; color: #e2e8f0; border: 1px solid #1f2b3d; box-shadow: 0 30px 80px #0f172a99; }
+        .modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 22px; border-bottom: 1px solid #1f2b3d; }
+        .modal-head h2 { margin: 0; font-size: 18px; color: #f8fafc; }
         .modal-body { display: grid; gap: 18px; padding: 20px 22px 24px; }
-        .modal h3 { margin: 0 0 8px; font-size: 13px; }
-        .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-        .detail-grid div { border: 1px solid #eef2f6; border-radius: 10px; padding: 10px 12px; }
+        .modal h3 { margin: 0 0 8px; font-size: 13px; color: #6ee7b7; }
+        .detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+        .detail-grid div { min-width: 0; border: 1px solid #1f2b3d; border-radius: 10px; padding: 10px 12px; background: #0f172a; }
         .detail-grid dt { color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: .7px; text-transform: uppercase; }
-        .detail-grid dd { margin: 4px 0 0; font-size: 13px; font-weight: 600; }
-        .pay-box { border: 1px solid #d1fae5; border-radius: 10px; background: #f0fdf9; padding: 12px 14px; }
+        .detail-grid dd { margin: 4px 0 0; color: #e2e8f0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+        .pay-box { border: 1px solid #14532d; border-radius: 10px; background: #0d2a22; padding: 12px 14px; }
         .pay-box ul { display: grid; gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; }
-        .pay-box li { color: #334155; font-size: 12px; }
-        .pay-box b { color: #047857; }
-        .form-field { display: grid; gap: 6px; color: #475569; font-size: 12px; font-weight: 600; }
-        .form-field textarea, .form-field input { border: 1px solid #dbe3ec; border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 13px; }
+        .pay-box li { color: #d1fae5; font-size: 12px; overflow-wrap: anywhere; }
+        .pay-box p { overflow-wrap: anywhere; }
+        .pay-box b { color: #6ee7b7; }
+        .form-field { display: grid; gap: 6px; color: #cbd5e1; font-size: 12px; font-weight: 600; }
+        .form-field textarea, .form-field input { border: 1px solid #334155; border-radius: 8px; background: #0b1220; color: #e2e8f0; padding: 9px 10px; font: inherit; font-size: 13px; }
         .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 8px; padding: 9px 14px; font-size: 12px; font-weight: 700; cursor: pointer; }
-        .btn.primary { background: #059669; color: #fff; }
-        .btn.secondary { border: 1px solid #dbe3ec; background: #fff; color: #475569; }
+        .btn.primary { background: #047857; color: #fff; }
+        .btn.secondary { border: 1px solid #334155; background: #0f172a; color: #cbd5e1; }
         .btn.small { padding: 5px 9px; font-size: 10px; }
         .action-status { margin: 0; font-size: 12px; font-weight: 600; }
-        .action-status.ok { color: #047857; }
-        .action-status.err { color: #b91c1c; }
-        .note-box { border-left: 3px solid #10b981; border-radius: 6px; background: #f8fafc; padding: 8px 10px; color: #475569; font-size: 12px; }
+        .action-status.ok { color: #6ee7b7; }
+        .action-status.err { color: #fca5a5; }
+        .note-box { border-left: 3px solid #10b981; border-radius: 6px; background: #0f172a; padding: 8px 10px; color: #cbd5e1; font-size: 12px; }
+        .modal .status.amber { background: #3a2f1a; color: #f3cf8a; }
+        .modal .status.green { background: #17352b; color: #8fe3bd; }
+        .modal .status.red { background: #3a1f1e; color: #ffb4ae; }
+        .modal .status.slate { background: #1e293b; color: #cbd5e1; }
         .dashboard { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 0 0 20px; }
         .dashboard-card { border: 1px solid #eef2f6; border-radius: 12px; padding: 14px; background: #fbfdff; }
         .dashboard-card span { color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: .8px; text-transform: uppercase; }
@@ -285,7 +290,7 @@
             if (!invoice) return;
             const issuer = portalData.issuer || {};
             const contract = portalData?.contract || {};
-            const { entries, ach } = paymentInstructions();
+            const lines = paymentLines();
             const modal = document.getElementById('invoice-modal');
             document.getElementById('invoice-modal-title').textContent = `Factura ${invoice.number || ''}`.trim();
             document.getElementById('invoice-modal-body').innerHTML = `
@@ -301,14 +306,14 @@
                     <div><dt>Pagada</dt><dd>${invoice.paidAt ? readableDate(invoice.paidAt) : 'Pendiente'}</dd></div>
                     <div><dt>Emisor</dt><dd>${escapeHtml(issuer.name)}${issuer.ruc ? ` · RUC ${escapeHtml(issuer.ruc)}${issuer.dv ? `-${escapeHtml(issuer.dv)}` : ''}` : ''}</dd></div>
                     <div><dt>Contacto</dt><dd>${escapeHtml(issuer.email || '')}${issuer.phone ? ` · ${escapeHtml(issuer.phone)}` : ''}</dd></div>
-                    <div><dt>Servicios</dt><dd>${(contract.services || []).map(service => `<span class="chip">${escapeHtml(service)}</span>`).join('') || '—'}</dd></div>
+                    ${(contract.services || []).length ? `<div><dt>Servicios</dt><dd>${contract.services.map(service => `<span class="chip">${escapeHtml(service)}</span>`).join('')}</dd></div>` : ''}
                 </dl>
                 <div class="pay-box">
                     <h3>Datos para realizar el pago</h3>
                     ${contract.paymentMethod ? `<p style="margin:6px 0 0;font-size:12px;color:#334155;"><b>Método:</b> ${escapeHtml(contract.paymentMethod)}</p>` : ''}
-                    ${entries.length || ach
-                        ? `<ul>${entries.map(([method, value]) => `<li><b>${escapeHtml(method)}:</b> ${escapeHtml(value)}</li>`).join('')}${ach ? `<li><b>ACH:</b> ${escapeHtml(ach)}</li>` : ''}</ul>`
-                        : `<p style="margin:6px 0 0;font-size:12px;color:#475569;">Aún no hay datos de pago configurados. El administrador puede agregarlos en FacturaPro → Métodos de pago; mientras tanto escribe a ${escapeHtml(issuer.email || 'soporte@vendedores.site')}.</p>`}
+                    ${lines.length
+                        ? `<ul>${lines.map(line => `<li><b>${escapeHtml(line.label)}:</b> ${escapeHtml(line.value)}</li>`).join('')}</ul>`
+                        : `<p style="margin:6px 0 0;font-size:12px;color:#d1fae5;">Aún no hay datos de pago configurados. El administrador puede agregarlos en FacturaPro → Métodos de pago; mientras tanto escribe a ${escapeHtml(issuer.email || 'soporte@vendedores.site')}.</p>`}
                     ${issuer.address ? `<p style="margin:8px 0 0;font-size:11px;color:#64748b;">${escapeHtml(issuer.address)}</p>` : ''}
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
@@ -431,19 +436,26 @@
         function servicesChips() {
             return (portalData?.contract?.services || [])
                 .map(service => `<span class="chip">${escapeHtml(service)}</span>`)
-                .join('') || 'No especificados';
+                .join('');
+        }
+
+        function paymentLines() {
+            const { entries, ach } = paymentInstructions();
+            const lines = entries.map(([method, value]) => ({ label: method, value }));
+            if (ach && !lines.some(line => line.value.trim() === ach.trim())) lines.push({ label: 'ACH', value: ach });
+            return lines;
         }
 
         function paymentBlock() {
-            const { entries, ach } = paymentInstructions();
-            const method = portalData?.contract?.paymentMethod;
-            if (!entries.length && !ach) {
+            const lines = paymentLines();
+            const methods = portalData?.contract?.paymentMethods || [];
+            const method = methods.length ? methods.join(' · ') : (portalData?.contract?.paymentMethod || '');
+            if (!lines.length) {
                 return `<section class="doc-pay"><h3>Datos para realizar el pago</h3>${method ? `<p><b>Método:</b> ${escapeHtml(method)}</p>` : ''}<p>Escríbenos a ${escapeHtml(portalData?.issuer?.email || 'soporte@vendedores.site')} para recibir las instrucciones de pago.</p></section>`;
             }
             return `<section class="doc-pay"><h3>Datos para realizar el pago</h3>
                 ${method ? `<p><b>Método:</b> ${escapeHtml(method)}</p>` : ''}
-                ${entries.map(([entryMethod, value]) => `<p><b>${escapeHtml(entryMethod)}:</b> ${escapeHtml(value)}</p>`).join('')}
-                ${ach ? `<p><b>ACH:</b> ${escapeHtml(ach)}</p>` : ''}
+                ${lines.map(line => `<p><b>${escapeHtml(line.label)}:</b> ${escapeHtml(line.value)}</p>`).join('')}
             </section>`;
         }
 
@@ -463,8 +475,7 @@
                     <div><small>CLIENTE</small><strong>${escapeHtml(contract.clientName || '')}</strong></div>
                     <div><small>CONTRATO</small><strong>${escapeHtml(contract.description || '')}</strong></div>
                 </section>
-                <h3>Servicios utilizados</h3>
-                <p style="margin:0">${servicesChips()}</p>
+                ${servicesChips() ? `<h3>Servicios utilizados</h3><p style="margin:0">${servicesChips()}</p>` : ''}
                 <table class="doc-table">
                     <thead><tr><th>Concepto</th><th>Período</th><th>Estado</th><th>Total</th></tr></thead>
                     <tbody><tr><td>${escapeHtml(invoice.title)}</td><td>${escapeHtml(invoice.period || '—')}</td><td>${escapeHtml(invoice.status)}</td><td>${money(invoice.total)}</td></tr></tbody>
@@ -486,8 +497,7 @@
                     <div><small>CLIENTE</small><strong>${escapeHtml(contract.clientName || '')}</strong></div>
                     <div><small>PLAN</small><strong>${contract.defaultChargeAmount ? `${money(contract.defaultChargeAmount)} cada ${Number(contract.billingIntervalDays) || 30} días` : 'Según factura'}</strong></div>
                 </section>
-                <h3>Servicios incluidos</h3>
-                <p style="margin:0">${servicesChips()}</p>
+                ${servicesChips() ? `<h3>Servicios incluidos</h3><p style="margin:0">${servicesChips()}</p>` : ''}
                 <h3 style="margin-top:16px">Facturas del contrato</h3>
                 ${invoices.length
                     ? `<table class="doc-table"><thead><tr><th>Factura</th><th>Concepto</th><th>Vence</th><th>Estado</th><th>Total</th></tr></thead><tbody>${invoices.map(invoice => `<tr><td>${escapeHtml(invoice.number || '—')}</td><td>${escapeHtml(invoice.title)}</td><td>${readableDate(invoice.dueDate)}</td><td>${escapeHtml(invoice.status)}</td><td>${money(invoice.total)}</td></tr>`).join('')}</tbody></table>
