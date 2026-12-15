@@ -3219,6 +3219,23 @@ async function handleApi(request, response, url) {
             return jsonResponse(response, 400, { error: 'La fecha del pago no es válida.' });
         }
         const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+        const receiptContentBase64 = typeof body.receiptContentBase64 === 'string' ? body.receiptContentBase64 : '';
+        const receiptContentType = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(body.receiptContentType)
+            ? body.receiptContentType
+            : '';
+        let receiptFile = null;
+        if (receiptContentBase64 && receiptContentType) {
+            const fileBuffer = Buffer.from(receiptContentBase64, 'base64');
+            if (!fileBuffer.length || fileBuffer.length > 1_500_000) {
+                return jsonResponse(response, 400, { error: 'El comprobante debe pesar como máximo 1.5 MB.' });
+            }
+            receiptFile = {
+                fileName: clean(body.receiptName, 255) || 'comprobante',
+                contentType: receiptContentType,
+                contentBase64: receiptContentBase64,
+                uploadedAt: new Date().toISOString()
+            };
+        }
         const id = await savePaymentReport(companyId, {
             amount,
             currency: ['USD', 'COP', 'MXN', 'EUR'].includes(body.currency) ? body.currency : 'USD',
@@ -3232,6 +3249,9 @@ async function handleApi(request, response, url) {
             status: 'Pendiente',
             createdAt: new Date().toISOString()
         });
+        if (receiptFile) {
+            await saveSettingValue(companyId, `payment-report-file:${id}`, receiptFile).catch(() => {});
+        }
         return jsonResponse(response, 201, { id, status: 'Pendiente' });
     }
     if (method === 'POST' && path === '/api/payment-link') {
@@ -3253,7 +3273,7 @@ async function handleApi(request, response, url) {
         const forwarded = typeof request.headers['x-forwarded-for'] === 'string'
             ? request.headers['x-forwarded-for'].split(',')[0].trim()
             : '';
-        if (!paymentRateAllowed('link', forwarded || request.socket?.remoteAddress || 'unknown')) {
+        if (!paymentRateAllowed(`link-${companyId}-${service}`, forwarded || request.socket?.remoteAddress || 'unknown')) {
             return jsonResponse(response, 429, { error: 'Espera un minuto antes de vincular otro servicio.' });
         }
         const linkKey = `payment-link:${service}`;
@@ -3577,6 +3597,17 @@ async function handleApi(request, response, url) {
             }
         });
         return jsonResponse(response, 201, { token });
+    }
+    const platformPaymentReceiptRoute = path.match(/^\/api\/platform\/payments\/([^/]+)\/receipt$/);
+    if (method === 'GET' && platformPaymentReceiptRoute) {
+        requirePlatformAdmin(session);
+        const reportId = decodeURIComponent(platformPaymentReceiptRoute[1]);
+        if (!/^[a-f0-9]{24}$/.test(reportId)) return jsonResponse(response, 400, { error: 'Pago no válido.' });
+        const companyId = url.searchParams.get('companyId') || '';
+        if (!companyId) return jsonResponse(response, 400, { error: 'Indica la empresa del pago.' });
+        const file = await getSettingValue(companyId, `payment-report-file:${reportId}`);
+        if (!file) return jsonResponse(response, 404, { error: 'Este pago no tiene el archivo adjunto.' });
+        return jsonResponse(response, 200, file);
     }
     const platformReviewRoute = path.match(/^\/api\/platform\/payments\/([^/]+)\/review$/);
     if (method === 'POST' && platformReviewRoute) {

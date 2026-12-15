@@ -1281,7 +1281,15 @@
                 <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">Empresas, integración de pagos y pagos reportados por todos los servicios, en un solo lugar.</p>
             </div>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <div class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm" role="tablist" aria-label="Secciones de cobros">
+                <button type="button" data-billing-tab="resumen" onclick="setBillingTab('resumen')" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white">Resumen</button>
+                <button type="button" data-billing-tab="empresas" onclick="setBillingTab('empresas')" class="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">Empresas</button>
+                <button type="button" data-billing-tab="contratos" onclick="setBillingTab('contratos')" class="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">Contratos</button>
+                <button type="button" data-billing-tab="facturas" onclick="setBillingTab('facturas')" class="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">Facturas</button>
+                <button type="button" data-billing-tab="pagos" onclick="setBillingTab('pagos')" class="rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100">Pagos reportados</button>
+            </div>
+
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" data-billing-section="resumen">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-bold text-slate-900">Resumen</h2>
@@ -1292,7 +1300,7 @@
                 <div id="platform-payments-kpis" class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"></div>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" data-billing-section="empresas">
                 <h2 class="text-lg font-bold text-slate-900">Empresas</h2>
                 <p class="mt-1 text-sm text-slate-500">Selecciona una empresa para ver y editar sus datos, o crea una nueva.</p>
                 <div class="mt-4 flex flex-wrap items-center gap-2">
@@ -1313,7 +1321,7 @@
                 </details>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" data-billing-section="contratos">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <h2 class="text-lg font-bold text-slate-900">Contratos de servicio</h2>
@@ -1365,13 +1373,13 @@
                 <div id="service-contracts-table" class="mt-4"></div>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" data-billing-section="facturas">
                 <h2 class="text-lg font-bold text-slate-900">Facturas de contrato</h2>
                 <p class="mt-1 text-sm text-slate-500">Facturas generadas para los contratos de servicio de cada empresa.</p>
                 <div id="service-invoices-table" class="mt-4"></div>
             </section>
 
-            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" data-billing-section="pagos">
                 <h2 class="text-lg font-bold text-slate-900">Pagos reportados</h2>
                 <p class="mt-1 text-sm text-slate-500">Pagos recibidos desde Nexo, SGC, Cenit u otros servicios.</p>
                 <div id="platform-payments-table" class="mt-4"></div>
@@ -5786,6 +5794,18 @@
         let platformServiceContracts = [];
         let platformServiceInvoices = [];
 
+        function setBillingTab(tabName) {
+            document.querySelectorAll('[data-billing-section]').forEach(section => {
+                section.classList.toggle('hidden', section.dataset.billingSection !== tabName);
+            });
+            document.querySelectorAll('[data-billing-tab]').forEach(button => {
+                const active = button.dataset.billingTab === tabName;
+                button.className = active
+                    ? 'rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white'
+                    : 'rounded-lg px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100';
+            });
+        }
+
         async function loadPlatformPayments() {
             const container = document.getElementById('platform-payments-table');
             if (container) container.innerHTML = '<p class="p-6 text-center text-sm text-slate-500">Cargando pagos…</p>';
@@ -5807,6 +5827,33 @@
                     container.innerHTML = `<p class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">${escapeHtml(error.message)}</p>`;
                 }
             }
+        }
+
+        function groupPaymentLinks() {
+            const grouped = new Map();
+            platformPaymentLinks.forEach(link => {
+                const entry = grouped.get(link.companyId) || {
+                    companyId: link.companyId,
+                    companyName: link.companyName,
+                    services: [],
+                    linkedAt: '',
+                    lastSeenAt: ''
+                };
+                if (!entry.services.includes(link.service)) entry.services.push(link.service);
+                if (!entry.linkedAt || link.linkedAt < entry.linkedAt) entry.linkedAt = link.linkedAt;
+                if (!entry.lastSeenAt || link.lastSeenAt > entry.lastSeenAt) entry.lastSeenAt = link.lastSeenAt;
+                grouped.set(link.companyId, entry);
+            });
+            return [...grouped.values()].sort((a, b) => b.lastSeenAt.localeCompare(a.lastSeenAt));
+        }
+
+        function renderServiceChips(services) {
+            const shown = services.slice(0, 3);
+            const extra = services.length - shown.length;
+            return shown.map(service => `<span class="mr-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">${escapeHtml(service)}</span>`).join('')
+                + (extra > 0
+                    ? `<span class="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500" title="${escapeHtml(services.slice(3).join(', '))}">+${extra}</span>`
+                    : '');
         }
 
         function renderPlatformPayments() {
@@ -5840,7 +5887,7 @@
                     <td class="px-3 py-3"><strong class="text-slate-800">${escapeHtml(payment.companyName)}</strong><br><small class="text-slate-400">${escapeHtml(payment.companyId)}</small></td>
                     <td class="px-3 py-3 text-xs text-slate-600">${formatDateReadable(payment.paidAt)}</td>
                     <td class="px-3 py-3 text-xs font-bold text-slate-800">${formatUSD(payment.amount)}</td>
-                    <td class="px-3 py-3 text-xs text-slate-500">${escapeHtml(payment.method || '—')}${payment.reference ? `<br><small>${escapeHtml(payment.reference)}</small>` : ''}${payment.receiptName ? `<br><small class="text-slate-400">${escapeHtml(payment.receiptName)}</small>` : ''}</td>
+                    <td class="px-3 py-3 text-xs text-slate-500">${escapeHtml(payment.method || '—')}${payment.reference ? `<br><small>${escapeHtml(payment.reference)}</small>` : ''}${payment.receiptName ? `<br><small class="text-slate-400">${escapeHtml(payment.receiptName)}</small><br><button type="button" onclick="downloadPaymentReceipt('${payment.id}','${payment.companyId}')" class="mt-1 rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Ver adjunto</button>` : ''}</td>
                     <td class="px-3 py-3 text-xs text-slate-500">${escapeHtml(payment.source)}<br><small>${escapeHtml(payment.reportedByName || '')}</small></td>
                     <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${payment.status === 'Aprobado' ? 'bg-emerald-50 text-emerald-700' : payment.status === 'Rechazado' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${payment.status}</span>${payment.reviewNote ? `<br><small class="text-slate-400">${escapeHtml(payment.reviewNote)}</small>` : ''}</td>
                     <td class="px-3 py-3 text-right">${payment.status === 'Pendiente'
@@ -5854,9 +5901,9 @@
                     <p class="text-sm font-bold text-slate-800">Servicios vinculados</p>
                     <div class="mt-2 overflow-x-auto rounded-xl border border-slate-200"><table class="w-full min-w-[620px] text-left text-sm">
                         <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Empresa</th><th class="px-3 py-2">Servicio</th><th class="px-3 py-2">Vinculado</th><th class="px-3 py-2">Última conexión</th></tr></thead>
-                        <tbody class="divide-y divide-slate-100">${platformPaymentLinks.map(link => `<tr>
+                        <tbody class="divide-y divide-slate-100">${groupPaymentLinks().map(link => `<tr>
                             <td class="px-3 py-2 text-xs"><strong class="text-slate-800">${escapeHtml(link.companyName)}</strong><br><small class="text-slate-400">${escapeHtml(link.companyId)}</small></td>
-                            <td class="px-3 py-2 text-xs text-slate-600">${escapeHtml(link.service)}</td>
+                            <td class="px-3 py-2 text-xs text-slate-600">${renderServiceChips(link.services)}</td>
                             <td class="px-3 py-2 text-xs text-slate-500">${link.linkedAt ? formatDateReadable(link.linkedAt.slice(0, 10)) : '—'}</td>
                             <td class="px-3 py-2 text-xs text-slate-500">${link.lastSeenAt ? formatDateReadable(link.lastSeenAt.slice(0, 10)) : '—'}</td>
                         </tr>`).join('')}</tbody>
@@ -5888,7 +5935,7 @@
             container.innerHTML = `
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     ${field('ID de empresa', escapeHtml(company.id), true)}
-                    ${field('Servicios vinculados', links.length ? links.map(link => escapeHtml(link.service)).join(', ') : 'Ninguno')}
+                    ${field('Servicios vinculados', links.length ? renderServiceChips(links.map(link => link.service)) : 'Ninguno')}
                     ${field('Pagos reportados', `${payments.length} · ${formatUSD(total)}`)}
                     ${field('Pagos pendientes', String(pending.length))}
                     ${field('Contratos de servicio', `${contracts.length} · ${contracts.filter(contract => contract.status === 'Activo').length} activo(s)`)}
@@ -6196,6 +6243,21 @@
             }
         }
 
+        async function downloadPaymentReceipt(reportId, companyId) {
+            try {
+                const result = await apiRequest(`/api/platform/payments/${encodeURIComponent(reportId)}/receipt?companyId=${encodeURIComponent(companyId)}`);
+                const binary = atob(result.contentBase64);
+                const bytes = new Uint8Array(binary.length);
+                for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+                const blob = new Blob([bytes], { type: result.contentType || 'application/octet-stream' });
+                const objectUrl = URL.createObjectURL(blob);
+                window.open(objectUrl, '_blank', 'noopener');
+                setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
         async function generatePlatformPaymentToken() {
             const companyId = document.getElementById('platform-token-company').value;
             const output = document.getElementById('platform-token-result');
@@ -6397,6 +6459,7 @@
                     return switchTab('home');
                 }
                 loadPlatformPayments();
+                setBillingTab('resumen');
             } else if (tabName === 'improvements') {
                 renderImprovements();
             }

@@ -527,7 +527,10 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
             method: 'Transferencia',
             reference: 'REF-1',
             source: 'Nexo',
-            reportedByName: 'Nexo'
+            reportedByName: 'Nexo',
+            receiptName: 'recibo.pdf',
+            receiptContentType: 'application/pdf',
+            receiptContentBase64: Buffer.from('recibo de prueba').toString('base64')
         })
     });
     assert.equal(intakeResponse.status, 201);
@@ -546,6 +549,9 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     const reviewedPayment = (await api('/api/platform/payments')).payments
         .find(payment => payment.id === intake.id);
     assert.equal(reviewedPayment.status, 'Aprobado');
+    const receiptFile = await api(`/api/platform/payments/${intake.id}/receipt?companyId=${platformCompanyId}`);
+    assert.equal(receiptFile.fileName, 'recibo.pdf');
+    assert.equal(receiptFile.contentType, 'application/pdf');
     const rejectedIntake = await fetch(`${baseUrl}/api/payment-intake`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
