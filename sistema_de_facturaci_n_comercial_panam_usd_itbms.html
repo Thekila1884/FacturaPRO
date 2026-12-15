@@ -1566,7 +1566,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Número de Factura *</label>
+                            <label for="inv-number" class="block text-xs font-semibold text-slate-700 mb-1">Número de Factura *</label>
                             <div class="relative flex items-center">
                                 <input type="text" id="inv-number" oninput="updatePreview()" placeholder="FAC-0001" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                                 <button type="button" onclick="autoIncrementNumber()" title="Siguiente número correlativo" class="absolute right-2 p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-slate-100 transition">
@@ -1576,7 +1576,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Estado de la Factura</label>
+                            <label for="inv-status" class="block text-xs font-semibold text-slate-700 mb-1">Estado de la Factura</label>
                             <select id="inv-status" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-800 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                                 <option value="Pendiente">Pendiente de Pago</option>
                                 <option value="Pagada">Pagada</option>
@@ -1589,17 +1589,17 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Emisión</label>
+                            <label for="inv-date" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Emisión</label>
                             <input type="date" id="inv-date" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Vencimiento</label>
+                            <label for="inv-due-date" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Vencimiento</label>
                             <input type="date" id="inv-due-date" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Condición / Método de Pago</label>
+                            <label for="inv-payment-terms" class="block text-xs font-semibold text-slate-700 mb-1">Condición / Método de Pago</label>
                             <select id="inv-payment-terms" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                                 <option value="Contado">Contado</option>
                                 <option value="Transferencia Bancaria (ACH)">Transferencia Bancaria (ACH)</option>
@@ -1686,27 +1686,27 @@
                             </select>
                         </div>
                         <div class="sm:col-span-3">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre / Razón Social del Cliente *</label>
+                            <label for="client-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre / Razón Social del Cliente *</label>
                             <input type="text" id="client-name" oninput="updatePreview()" placeholder="Ej. Corporación Logística del Istmo, S.A." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">RUC / Cédula / Pasaporte</label>
+                            <label for="client-ruc" class="block text-xs font-semibold text-slate-700 mb-1">RUC / Cédula / Pasaporte</label>
                             <input type="text" id="client-ruc" oninput="updatePreview()" placeholder="Ej. 8-800-1234 o 155700123-2-2024" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">D.V. (Opcional)</label>
+                            <label for="client-dv" class="block text-xs font-semibold text-slate-700 mb-1">D.V. (Opcional)</label>
                             <input type="text" id="client-dv" oninput="updatePreview()" placeholder="Ej. 12" maxlength="4" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono</label>
+                            <label for="client-phone" class="block text-xs font-semibold text-slate-700 mb-1">Teléfono</label>
                             <input type="text" id="client-phone" oninput="updatePreview()" placeholder="+507 6123-4567" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
+                            <label for="client-email" class="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
                             <input type="email" id="client-email" oninput="updatePreview()" placeholder="cuentasporpagar@cliente.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div class="sm:col-span-3">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Dirección</label>
+                            <label for="client-address" class="block text-xs font-semibold text-slate-700 mb-1">Dirección</label>
                             <input type="text" id="client-address" oninput="updatePreview()" placeholder="Colón, Zona Libre / Ciudad de Panamá..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                     </div>
@@ -1758,7 +1758,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Descuento Global</label>
+                            <label for="discount-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Descuento Global</label>
                             <select id="discount-type" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                                 <option value="none">Sin descuento</option>
                                 <option value="percent">Porcentaje (%)</option>
@@ -1766,13 +1766,13 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Valor del Descuento</label>
+                            <label for="discount-value" class="block text-xs font-semibold text-slate-700 mb-1">Valor del Descuento</label>
                             <input type="number" id="discount-value" min="0" step="0.01" value="0" oninput="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none" placeholder="0.00">
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Notas adicionales / Términos</label>
+                        <label for="inv-notes" class="block text-xs font-semibold text-slate-700 mb-1">Notas adicionales / Términos</label>
                         <textarea id="inv-notes" rows="3" oninput="updatePreview()" placeholder="Ej. Gracias por su preferencia. Agrega aquí cualquier nota adicional para el cliente." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"></textarea>
                     </div>
                 </section>
@@ -2519,6 +2519,7 @@
                         <div class="flex-1">
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Descripción del Producto / Servicio / Pago</label>
                             <input type="text" value="${escapeHtml(item.description)}"
+                                aria-label="Descripción del ítem"
                                 oninput="updateItemField(${index}, 'description', this.value)"
                                 placeholder="Ej. Honorarios profesionales, Venta de equipo, Mantenimiento..."
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
@@ -2534,6 +2535,7 @@
                         <div class="col-span-1 sm:col-span-3">
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cantidad</label>
                             <input type="number" min="0.01" step="any" value="${item.qty}"
+                                aria-label="Cantidad"
                                 oninput="updateItemField(${index}, 'qty', parseFloat(this.value) || 0)"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-500 outline-none">
                         </div>
@@ -2543,6 +2545,7 @@
                             <div class="relative">
                                 <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
                                 <input type="number" min="0" step="0.01" value="${item.price}"
+                                    aria-label="Monto unitario en USD"
                                     oninput="updateItemField(${index}, 'price', parseFloat(this.value) || 0)"
                                     class="w-full rounded-lg border border-slate-300 bg-white pl-6 pr-2.5 py-1.5 text-sm font-medium text-slate-800 focus:border-emerald-500 outline-none">
                             </div>
