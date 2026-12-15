@@ -322,7 +322,7 @@ test('recurring contract view renders its next period and amount controls', () =
     };
     const context = createAppContext(elements, { createElement: makeElement });
     const today = vm.runInContext('getTodayISO()', context);
-    const dueDate = vm.runInContext(`addContractDays('${today}', 5)`, context);
+    const dueDate = today;
     vm.runInContext(`savedContracts = [{
         id: 'contract-1',
         clientId: 'client-1',

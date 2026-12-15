@@ -718,6 +718,10 @@ function validateContract(input, client, existing = null) {
         fail('El título de la factura debe ser texto de hasta 200 caracteres.');
     }
     const notes = input.notes ?? '';
+    const signerName = input.signerName ?? existing?.signerName ?? '';
+    if (typeof signerName !== 'string' || signerName.length > 120) {
+        fail('El nombre del emisor que firma debe ser texto de hasta 120 caracteres.');
+    }
     if (typeof notes !== 'string' || notes.length > 1000) {
         fail('Las notas del contrato exceden el formato permitido.');
     }
@@ -750,6 +754,7 @@ function validateContract(input, client, existing = null) {
         billingIntervalDays,
         collectionStartedAt: getContractActivationDate(existing || {}),
         notes: notes.trim(),
+        signerName: typeof signerName === 'string' ? signerName.trim() : '',
         createdAt: existing?.createdAt || now,
         updatedAt: now
     };

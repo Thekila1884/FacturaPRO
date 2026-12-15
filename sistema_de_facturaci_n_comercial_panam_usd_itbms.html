@@ -1547,6 +1547,8 @@
                         <p class="mb-3 text-xs text-slate-500">El monto del plan se aplica automáticamente a los nuevos períodos. Puedes cambiarlo después; los cobros que ya tengan un monto guardado no se modifican.</p>
                         <label for="contract-notes" class="mb-1 block text-xs font-semibold text-slate-700">Notas</label>
                         <textarea id="contract-notes" rows="2" maxlength="1000" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+                        <label for="contract-signer-name" class="mb-1 mt-3 block text-xs font-semibold text-slate-700">Nombre del emisor que firma (opcional)</label>
+                        <input id="contract-signer-name" maxlength="120" placeholder="Si se deja vacío se usa el nombre del emisor configurado" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                 </div>
                 <p id="contract-client-help" class="mt-3 hidden text-xs text-amber-700">Agrega primero un cliente en el catálogo para crear un contrato.</p>
@@ -5021,7 +5023,7 @@
                     ${contract.notes ? `<h3>Notas</h3><p style="margin:0;color:#475569">${escapeHtml(contract.notes)}</p>` : ''}
                     <p class="doc-note">Este documento refleja las condiciones registradas. El seguimiento de cobros se activa por separado, el monto se define en cada período y no se generan facturas automáticamente.</p>
                     <section class="doc-signatures">
-                        <div><p>Por el emisor: ${escapeHtml(issuer.name)}</p><small>Nombre y firma</small></div>
+                        <div><p>Por el emisor: ${escapeHtml(contract.signerName || issuer.name)}</p><small>Nombre y firma</small></div>
                         <div><p>Por el cliente: ${escapeHtml(client.name)}</p><small>Nombre y firma</small></div>
                     </section>
                     <footer class="doc-foot"><span>By Vendors, S.A.</span><span>vendedores.site</span><span>Documento generado por FacturaPro.</span></footer>
@@ -5272,6 +5274,7 @@
             document.getElementById('contract-itbms').checked = contract.billItbms !== false;
             updateContractAutomationControls();
             document.getElementById('contract-notes').value = contract.notes || '';
+            document.getElementById('contract-signer-name').value = contract.signerName || '';
             renderContractClientSelect(contract.clientId);
             document.getElementById('contract-form-title').textContent = 'Editar contrato';
             document.getElementById('contract-form-submit').textContent = 'Guardar cambios';
@@ -5296,7 +5299,8 @@
                 billItbms: document.getElementById('contract-itbms').checked,
                 startDate: document.getElementById('contract-start-date').value,
                 endDate: document.getElementById('contract-end-date').value,
-                notes: document.getElementById('contract-notes').value.trim()
+                notes: document.getElementById('contract-notes').value.trim(),
+                signerName: document.getElementById('contract-signer-name').value.trim()
             };
             button.disabled = true;
             try {
