@@ -3607,6 +3607,31 @@ async function handleApi(request, response, url) {
             platformAdmin: isPlatformAdmin(session)
         });
     }
+    if (method === 'GET' && path === '/api/subscription') {
+        const rows = await companyRequest(
+            session,
+            'facturapro_settings',
+            `select=value&key=eq.subscription-state&limit=1`
+        );
+        return jsonResponse(response, 200, { state: rows[0]?.value || null });
+    }
+    if (method === 'PUT' && path === '/api/subscription') {
+        const body = await readJson(request);
+        const state = body?.state;
+        if (!state || typeof state !== 'object' || Array.isArray(state)) {
+            return jsonResponse(response, 400, { error: 'El estado de la suscripción no es válido.' });
+        }
+        if (JSON.stringify(state).length > 100000) {
+            return jsonResponse(response, 400, { error: 'El estado de la suscripción es demasiado grande.' });
+        }
+        await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: { key: 'subscription-state', value: state }
+        });
+        return jsonResponse(response, 200, { saved: true });
+    }
+
     if (method === 'GET' && path === '/api/clients') {
         return jsonResponse(response, 200, { clients: await getClients(session) });
     }
