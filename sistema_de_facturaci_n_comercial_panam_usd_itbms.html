@@ -1490,6 +1490,10 @@
                         <h2 class="font-bold text-slate-900">Contratos guardados</h2>
                         <p id="contract-list-count" class="mt-1 text-xs text-slate-500">0 contratos</p>
                     </div>
+                    <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                        <span class="sr-only">Buscar contrato</span>
+                        <input id="contracts-search" oninput="renderContractList()" type="search" placeholder="Buscar cliente o concepto…" class="w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-500">
+                    </label>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[850px] text-left text-sm">
@@ -1566,7 +1570,7 @@
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[820px] text-left text-sm">
                         <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-                            <tr><th class="px-5 py-3">Commit / fecha</th><th class="px-5 py-3">Actualización detallada</th><th class="px-5 py-3">Push</th><th class="px-5 py-3 text-right">Fuente</th></tr>
+                            <tr><th class="px-5 py-3"><button type="button" onclick="toggleImprovementsSort()" class="inline-flex items-center gap-1 font-bold uppercase tracking-wide hover:text-slate-700">Commit / fecha <span id="improvements-sort-icon">↓</span></button></th><th class="px-5 py-3">Actualización detallada</th><th class="px-5 py-3">Push</th><th class="px-5 py-3 text-right">Fuente</th></tr>
                         </thead>
                         <tbody id="improvements-tbody" class="divide-y divide-slate-100"></tbody>
                     </table>
@@ -1582,6 +1586,11 @@
 
             <!-- COLUMNA IZQUIERDA: FORMULARIO DE AJUSTES Y DETALLES (6 cols en lg) -->
             <div class="no-print lg:col-span-6 space-y-5">
+
+                <div class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
+                    <button type="button" id="editor-subtab-invoice" onclick="setEditorSection('invoice')" class="flex-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white transition-colors">Factura</button>
+                    <button type="button" id="editor-subtab-issuer" onclick="setEditorSection('issuer')" class="flex-1 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-100">Emisor y ajustes</button>
+                </div>
 
                 <!-- Banner de Modo Edición (Visible solo al ajustar una factura existente) -->
                 <div id="editing-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
@@ -1600,7 +1609,7 @@
                 </div>
 
                 <!-- SECCIÓN 1: METADATOS DE LA FACTURA -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <section class="editor-invoice-block bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                     <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                         <div class="flex items-center gap-2.5">
                             <div class="p-2 bg-slate-900 text-white rounded-xl">
@@ -1664,7 +1673,7 @@
                 </section>
 
                 <!-- SECCIÓN 2: DATOS DEL EMISOR (Colapsable y persistente) -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <section class="editor-issuer-block hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
                     <button type="button" onclick="toggleAccordion('issuer-body', 'issuer-chevron')" class="w-full flex items-center justify-between p-5 text-left hover:bg-slate-50/80 transition">
                         <div class="flex items-center gap-2.5">
                             <div class="p-2 bg-slate-100 text-slate-700 rounded-xl">
@@ -1717,7 +1726,7 @@
                 </section>
 
                 <!-- SECCIÓN 3: DATOS DEL CLIENTE -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <section class="editor-invoice-block bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                     <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
                         <div class="p-2 bg-blue-50 text-blue-600 rounded-xl">
                             <i data-lucide="user-check" class="w-4 h-4"></i>
@@ -1763,7 +1772,7 @@
                 </section>
 
                 <!-- SECCIÓN 4: DESCRIPCIÓN DEL PAGO, ÍTEMS E ITBMS (7%) -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <section class="editor-invoice-block bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
                         <div class="flex items-center gap-2.5">
                             <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
@@ -1795,7 +1804,7 @@
                 </section>
 
                 <!-- SECCIÓN 5: AJUSTES DE DESCUENTO Y NOTAS ADICIONALES -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <section class="editor-invoice-block bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                     <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
                         <div class="p-2 bg-purple-50 text-purple-600 rounded-xl">
                             <i data-lucide="percent" class="w-4 h-4"></i>
@@ -1828,7 +1837,7 @@
                 </section>
 
                 <!-- BARRA DE ACCIONES DEL FORMULARIO -->
-                <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
+                <div class="editor-invoice-block bg-slate-900 text-white rounded-2xl p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <p class="text-xs text-slate-400">Total General Calculado</p>
                         <p id="form-bottom-total" class="text-xl font-extrabold text-emerald-400">$0.00 USD</p>
@@ -1852,7 +1861,7 @@
             </div>
 
             <!-- COLUMNA DERECHA: VISTA PREVIA EN TIEMPO REAL DE LA FACTURA (6 cols en lg) -->
-            <div id="preview-container" class="lg:col-span-6">
+            <div id="preview-container" class="lg:col-span-6 lg:sticky lg:top-4">
                 <div class="no-print flex items-center justify-between mb-3 px-1">
                     <div class="flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -4945,10 +4954,17 @@
             const tbody = document.getElementById('contracts-tbody');
             tbody.replaceChildren();
             const invoiceCounts = getContractInvoiceCounts();
-            document.getElementById('contract-list-count').textContent =
-                `${savedContracts.length.toLocaleString('es-PA')} contrato${savedContracts.length === 1 ? '' : 's'}`;
-            document.getElementById('contracts-empty').classList.toggle('hidden', savedContracts.length > 0);
-            savedContracts.forEach(contract => {
+            const contractsSearch = (document.getElementById('contracts-search')?.value || '').trim().toLowerCase();
+            const contractsToList = contractsSearch
+                ? savedContracts.filter(contract => `${getContractClientName(contract)} ${contract.description || ''}`.toLowerCase().includes(contractsSearch))
+                : savedContracts;
+            document.getElementById('contract-list-count').textContent = contractsSearch
+                ? `${contractsToList.length.toLocaleString('es-PA')} de ${savedContracts.length.toLocaleString('es-PA')} contrato(s)`
+                : `${savedContracts.length.toLocaleString('es-PA')} contrato${savedContracts.length === 1 ? '' : 's'}`;
+            const contractsEmpty = document.getElementById('contracts-empty');
+            contractsEmpty.classList.toggle('hidden', contractsToList.length > 0);
+            contractsEmpty.textContent = contractsSearch ? 'No hay contratos que coincidan con la búsqueda.' : 'Aún no hay contratos guardados.';
+            contractsToList.forEach(contract => {
                 const row = document.createElement('tr');
                 const clientCell = document.createElement('td');
                 clientCell.className = 'px-4 py-3';
@@ -5606,6 +5622,7 @@
             { hash: 'f5171dd', dateTime: '2026-12-08T10:46:25-05:00', type: 'feat', title: 'Invitaciones de colaboradores', detail: 'Se restauran las invitaciones por correo para sumar usuarios a la empresa con roles.', area: 'Equipo / Autenticación' }
         ];
         let improvementsFilter = 'all';
+        let improvementsSortDir = 'desc';
 
         function formatImprovementDate(dateTime) {
             return `${dateTime.slice(0, 10)} ${dateTime.slice(11, 19)} (UTC${dateTime.slice(19)})`;
@@ -5613,10 +5630,13 @@
 
         function visibleImprovements() {
             const term = document.getElementById('improvements-search')?.value.trim().toLowerCase() || '';
-            return IMPROVEMENTS.filter(item =>
+            const visible = IMPROVEMENTS.filter(item =>
                 (improvementsFilter === 'all' || item.type === improvementsFilter) &&
                 (!term || `${item.hash} ${item.title} ${item.detail} ${item.area}`.toLowerCase().includes(term))
             );
+            return visible.sort((a, b) => improvementsSortDir === 'desc'
+                ? b.dateTime.localeCompare(a.dateTime)
+                : a.dateTime.localeCompare(b.dateTime));
         }
 
         function renderImprovements() {
@@ -5649,6 +5669,13 @@
                     <td class="px-5 py-4 text-right"><a href="${IMPROVEMENTS_REPO}${item.hash}" target="_blank" rel="noreferrer" title="Ver commit en GitHub" class="inline-flex rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-600"><i data-lucide="external-link" class="h-4 w-4"></i></a></td>
                 </tr>`).join('');
             lucide.createIcons();
+        }
+
+        function toggleImprovementsSort() {
+            improvementsSortDir = improvementsSortDir === 'desc' ? 'asc' : 'desc';
+            const icon = document.getElementById('improvements-sort-icon');
+            if (icon) icon.textContent = improvementsSortDir === 'desc' ? '↓' : '↑';
+            renderImprovements();
         }
 
         function setImprovementsFilter(value) {
@@ -6145,6 +6172,21 @@
             sidebar.classList.toggle('is-open', open);
             if (backdrop) backdrop.classList.toggle('hidden', !open);
             document.body.classList.toggle('overflow-hidden', open && window.innerWidth < 1024);
+        }
+
+        function setEditorSection(section) {
+            const issuer = section === 'issuer';
+            document.querySelectorAll('.editor-invoice-block').forEach(el => el.classList.toggle('hidden', issuer));
+            document.querySelectorAll('.editor-issuer-block').forEach(el => el.classList.toggle('hidden', !issuer));
+            const invoiceButton = document.getElementById('editor-subtab-invoice');
+            const issuerButton = document.getElementById('editor-subtab-issuer');
+            if (invoiceButton) invoiceButton.className = issuer
+                ? 'flex-1 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-100'
+                : 'flex-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white transition-colors';
+            if (issuerButton) issuerButton.className = issuer
+                ? 'flex-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white transition-colors'
+                : 'flex-1 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-100';
+            if (issuer) document.getElementById('issuer-body')?.classList.remove('hidden');
         }
 
         function applyPaymentsPermissions() {
