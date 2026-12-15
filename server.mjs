@@ -348,10 +348,11 @@ function validateInvoice(input) {
         }
         const qty = Number(item.qty);
         const price = Number(item.price);
-        if (!Number.isFinite(qty) || qty < 0 || qty > 1_000_000_000 ||
+        if (!Number.isFinite(qty) || qty <= 0 || qty > 1_000_000_000 ||
             !Number.isFinite(price) || price < 0 || price > 1_000_000_000) {
-            fail('Las cantidades y precios deben ser números válidos no negativos.');
+            fail('Las cantidades deben ser mayores que cero y los precios números válidos no negativos.');
         }
+        if (!item.description.trim()) fail('Cada línea de la factura necesita una descripción.');
         return {
             id: String(item.id ?? randomBytes(8).toString('hex')).slice(0, 100),
             qty,
@@ -367,6 +368,7 @@ function validateInvoice(input) {
         if (typeof value !== 'string' || value.length > 1000) fail('Los datos del cliente no son válidos.');
         client[key] = value;
     }
+    if (!client.name.trim()) fail('Indica el cliente de la factura.');
     if (!['none', 'percent', 'fixed'].includes(input.discountType)) fail('El tipo de descuento no es válido.');
     const discountType = input.discountType;
     const discountValue = Number(input.discountValue ?? 0);
@@ -3605,6 +3607,31 @@ async function handleApi(request, response, url) {
             platformAdmin: isPlatformAdmin(session)
         });
     }
+    if (method === 'GET' && path === '/api/subscription') {
+        const rows = await companyRequest(
+            session,
+            'facturapro_settings',
+            `select=value&key=eq.subscription-state&limit=1`
+        );
+        return jsonResponse(response, 200, { state: rows[0]?.value || null });
+    }
+    if (method === 'PUT' && path === '/api/subscription') {
+        const body = await readJson(request);
+        const state = body?.state;
+        if (!state || typeof state !== 'object' || Array.isArray(state)) {
+            return jsonResponse(response, 400, { error: 'El estado de la suscripción no es válido.' });
+        }
+        if (JSON.stringify(state).length > 100000) {
+            return jsonResponse(response, 400, { error: 'El estado de la suscripción es demasiado grande.' });
+        }
+        await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: { key: 'subscription-state', value: state }
+        });
+        return jsonResponse(response, 200, { saved: true });
+    }
+
     if (method === 'GET' && path === '/api/clients') {
         return jsonResponse(response, 200, { clients: await getClients(session) });
     }
@@ -3892,6 +3919,9 @@ async function handleApi(request, response, url) {
         }
     }
     if (method === 'PUT' && path === '/api/settings/issuer') {
+        if (!['owner', 'admin'].includes(session.role)) {
+            return jsonResponse(response, 403, { error: 'Solo el propietario o un administrador puede editar los datos de pago de la empresa.' });
+        }
         const issuer = validateIssuer(await readJson(request));
         await saveIssuer(session, issuer);
         return jsonResponse(response, 200, { issuer });

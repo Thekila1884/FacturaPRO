@@ -254,3 +254,25 @@ SISTEMA        Ajustes del emisor · Mejoras
 ## 7. Siguiente paso
 
 No modifiqué código de la aplicación. Quedo a la espera de tu aprobación para la fase 2: dime qué hallazgos priorizar (recomiendo F1, F2, F3, F4 y F5) y en qué orden, y trabajaré en una rama nueva de git, módulo por módulo y con pruebas de ambos roles.
+
+---
+
+## 8. Fase 2 · Mejoras aplicadas (rama `ux/auditoria-fase2`)
+
+Autorizadas y aplicadas en orden F1 → F5, con pruebas en ambos roles.
+
+| ID | Problema | Solución aplicada | Commit | Antes | Después |
+|---|---|---|---|---|---|
+| F1 | Factura vacía se guardaba | Validación de cliente, al menos una línea y cantidad > 0 en cliente y servidor | `fb04969` | Badge 0 → 1 al guardar vacía | Bloqueada con mensaje; badge 0 → 0 |
+| F2 | 17 campos sin etiqueta | `label[for]` y `aria-label` en campos estáticos y dinámicos | `a47f2e1` | 17 sin etiqueta | 0 sin etiqueta |
+| F3 | Contraste insuficiente | Botones verdes a emerald-700, etiquetas del sidebar más claras, mapeo del tema oscuro para indigo/sky, pie de factura y botón «Exento todos» | `0663096` | 255 avisos de contraste | 0 en 30 pantallas |
+| F4 | Miembro podía editar pagos | UI de solo lectura + aviso y validación de rol en el servidor (403) | `b9ddc5f` | PUT del miembro = 200 | PUT del miembro = 403 |
+| F5 | Sin contexto del módulo en móvil | Título del módulo activo en el encabezado móvil | `820be5e` | Sin indicador | «Contratos», «Planes», etc. |
+
+**Política de permisos aplicada (F4):** los datos de pago/emisor son administrativos (owner/admin); crear contratos sigue disponible para los miembros porque es operación diaria. Equipo y Cobros siguen reservados a admin/plataforma.
+
+**Capturas después:** `auditoria/capturas-fase2/` (antes en `auditoria/capturas/`).
+
+**Pruebas:** 27/27 en la rama. Cada módulo se probó con los roles admin y member.
+
+**Pendiente:** F6–F20 (prioridad media y baja) quedan para una siguiente fase.

@@ -55,7 +55,7 @@ test('plans module shows the three monthly plans and is reachable from navigatio
             .flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );
     elements['header-print-button'] = makeElement();
-    ['app-sidebar', 'app-sidebar-backdrop', 'mejoras-view', 'tab-btn-improvements', 'billing-view', 'tab-btn-billing'].forEach(id => { elements[id] = makeElement(); });
+    ['app-sidebar', 'app-sidebar-backdrop', 'mejoras-view', 'tab-btn-improvements', 'billing-view', 'tab-btn-billing', 'mobile-view-title'].forEach(id => { elements[id] = makeElement(); });
     [
         'subscription-summary', 'subscription-total', 'subscription-payment-history',
         'subscription-request-list', 'sub-cenit-state', 'sub-cenit-url',
@@ -68,7 +68,7 @@ test('plans module shows the three monthly plans and is reachable from navigatio
 
     assert.equal(elements['plans-view'].classList.hidden, false);
     assert.equal(elements['home-view'].classList.hidden, true);
-    assert.match(elements['tab-btn-plans'].className, /bg-emerald-600/);
+    assert.match(elements['tab-btn-plans'].className, /bg-emerald-700/);
     assert.equal(elements['header-print-button'].classList.hidden, true);
 });
 

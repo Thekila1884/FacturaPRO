@@ -45,10 +45,10 @@
             border-color: #334155 !important;
         }
         #auth-view button[type="submit"] {
-            background-color: #059669;
+            background-color: #047857;
         }
         #auth-view button[type="submit"]:hover {
-            background-color: #10b981;
+            background-color: #059669;
         }
         #auth-view input,
         #main-workspace input:not([type="checkbox"]):not([type="radio"]),
@@ -79,6 +79,10 @@
         }
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="bg-slate-200"] {
             background-color: #334155 !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="bg-indigo-50"],
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="bg-indigo-100"] {
+            background-color: #27304d !important;
         }
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="bg-emerald-50"],
         #auth-view [class~="bg-emerald-50"] {
@@ -152,6 +156,20 @@
         }
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-blue-600"] {
             color: #60a5fa !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-indigo-700"],
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-indigo-800"] {
+            color: #a5b4fc !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-indigo-600"] {
+            color: #818cf8 !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-sky-700"],
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-sky-800"] {
+            color: #7dd3fc !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-sky-600"] {
+            color: #38bdf8 !important;
         }
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-amber-700"],
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-amber-800"] {
@@ -438,6 +456,28 @@
             }
         }
 
+        @media (max-width: 640px) {
+            #main-workspace button, #app-sidebar button { min-width: 36px; min-height: 36px; }
+            #app-sidebar a { padding-top: 9px; padding-bottom: 9px; }
+        }
+        .skip-link {
+            position: absolute;
+            left: -9999px;
+            top: 8px;
+            z-index: 70;
+            border-radius: 8px;
+            background: #047857;
+            padding: 10px 16px;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 700;
+            text-decoration: none;
+        }
+        .skip-link:focus { left: 8px; }
+        #global-loading { position: fixed; inset-inline: 0; top: 0; z-index: 60; height: 3px; overflow: hidden; background: rgba(16,185,129,.18); }
+        #global-loading > div { height: 100%; width: 35%; background: #34d399; animation: loading-slide 1.1s linear infinite; }
+        @keyframes loading-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(420%); } }
+
         /* Barra lateral de módulos */
         #app-sidebar { transform: translateX(-100%); transition: transform .3s ease; }
         #app-sidebar.is-open { transform: translateX(0); }
@@ -450,6 +490,9 @@
     </style>
 </head>
 <body class="text-slate-800 antialiased selection:bg-emerald-500 selection:text-white">
+
+    <a href="#main-workspace" class="skip-link">Saltar al contenido</a>
+    <div id="global-loading" class="hidden"><div></div></div>
 
     <section id="auth-view" class="hidden min-h-screen flex items-center justify-center px-4 py-8 bg-gradient-to-br from-slate-100 via-white to-emerald-50">
         <div class="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white/95 p-7 shadow-xl sm:p-9">
@@ -496,7 +539,7 @@
                     <p id="auth-password-hint" class="hidden text-xs text-slate-500 mt-1">Usa al menos 12 caracteres.</p>
                 </div>
                 <p id="auth-error" class="hidden text-sm text-rose-700 bg-rose-50 border border-rose-100 rounded-lg p-3" role="alert"></p>
-                <button id="auth-submit" type="submit" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 transition">
+                <button id="auth-submit" type="submit" class="w-full rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 transition">
                     Iniciar sesión
                 </button>
             </form>
@@ -518,9 +561,9 @@
             </button>
         </div>
         <nav class="flex-1 overflow-y-auto px-2 py-3" aria-label="Módulos de FacturaPro">
-            <p class="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">Principal</p>
+            <p class="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Principal</p>
             <div class="space-y-1">
-                <button id="tab-btn-home" onclick="switchTab('home')" class="flex w-full items-center gap-3 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors">
+                <button id="tab-btn-home" onclick="switchTab('home')" class="flex w-full items-center gap-3 rounded-lg bg-emerald-700 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors">
                     <i data-lucide="house" class="h-4 w-4"></i>
                     <span>Inicio</span>
                 </button>
@@ -534,7 +577,7 @@
                     <span id="history-count-badge" class="ml-auto rounded-full bg-slate-700 px-2 py-0.5 text-xs text-slate-200">0</span>
                 </button>
             </div>
-            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Comercial</p>
+            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Comercial</p>
             <div class="space-y-1">
                 <button id="tab-btn-clients" onclick="switchTab('clients')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
                     <i data-lucide="users-round" class="h-4 w-4"></i>
@@ -549,7 +592,7 @@
                     <span>Por cobrar</span>
                 </button>
             </div>
-            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Administración</p>
+            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
             <div class="space-y-1">
                 <button id="tab-btn-payments" onclick="switchTab('payments')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
                     <i data-lucide="credit-card" class="h-4 w-4"></i>
@@ -572,7 +615,7 @@
                     <span>Equipo</span>
                 </button>
             </div>
-            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Sistema</p>
+            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Sistema</p>
             <div class="space-y-1">
                 <button id="tab-btn-improvements" onclick="switchTab('improvements')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
                     <i data-lucide="sparkles" class="h-4 w-4"></i>
@@ -581,7 +624,7 @@
             </div>
         </nav>
         <div class="border-t border-slate-800 px-4 py-3">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Vendors, S.A.</p>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Vendors, S.A.</p>
             <a href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300">vendedores.site <i data-lucide="arrow-up-right" class="h-3 w-3"></i></a>
         </div>
     </aside>
@@ -604,6 +647,7 @@
                         <div class="flex items-center gap-2">
                             <span class="font-bold text-lg tracking-tight text-white">FacturaPro</span>
                             <span class="hidden rounded-full border border-emerald-500/30 bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider text-emerald-300 sm:inline-flex">Panamá • USD</span>
+                            <span class="text-xs font-medium text-slate-400 lg:hidden">· <span id="mobile-view-title">Inicio</span></span>
                         </div>
                         <p class="text-xs text-slate-400 hidden sm:block">Gestión Comercial e ITBMS (7%)</p>
                     </div>
@@ -619,7 +663,7 @@
                         <i data-lucide="file-plus-2" class="w-4 h-4 text-emerald-400"></i>
                         <span class="hidden md:inline">Nueva Factura</span>
                     </button>
-                    <button id="header-print-button" onclick="window.print()" class="hidden flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors">
+                    <button id="header-print-button" onclick="window.print()" class="hidden flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition-colors">
                         <i data-lucide="printer" class="w-4 h-4"></i>
                         <span>Imprimir / PDF</span>
                     </button>
@@ -677,8 +721,8 @@
                             <p class="mt-1 text-xs text-slate-500">Total de facturas no anuladas en los últimos 6 meses</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" onclick="downloadDashboardCsv()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV</button>
-                            <button type="button" onclick="printDashboardPdf()" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">PDF</button>
+                            <button type="button" onclick="downloadDashboardCsv()" title="Exporta el resumen del panel" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV resumen</button>
+                            <button type="button" onclick="printDashboardPdf()" title="Imprime el resumen del panel" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">PDF resumen</button>
                             <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">USD</span>
                         </div>
                     </div>
@@ -703,7 +747,7 @@
                         <span class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-700 transition group-hover:bg-blue-600 group-hover:text-white">
                             <i data-lucide="folder-kanban" class="h-6 w-6"></i>
                         </span>
-                        <span class="block text-lg font-bold text-slate-900">Historial de facturas</span>
+                        <span class="block text-lg font-bold text-slate-900">Historial y Facturas</span>
                         <span class="mt-2 block text-sm leading-relaxed text-slate-500">Consultar, ajustar, duplicar e imprimir facturas guardadas.</span>
                         <span class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-blue-700">Abrir módulo <i data-lucide="arrow-right" class="h-4 w-4"></i></span>
                     </button>
@@ -728,7 +772,7 @@
                         <span class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-amber-50 text-amber-700 transition group-hover:bg-amber-600 group-hover:text-white">
                             <i data-lucide="calendar-clock" class="h-6 w-6"></i>
                         </span>
-                        <span class="block text-lg font-bold text-slate-900">Cuentas por cobrar</span>
+                        <span class="block text-lg font-bold text-slate-900">Por cobrar</span>
                         <span class="mt-2 block text-sm leading-relaxed text-slate-500">Ver saldos pendientes, vencimientos y días de atraso.</span>
                         <span class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-amber-700">Abrir módulo <i data-lucide="arrow-right" class="h-4 w-4"></i></span>
                     </button>
@@ -736,7 +780,7 @@
                         <span class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-violet-50 text-violet-700 transition group-hover:bg-violet-600 group-hover:text-white">
                             <i data-lucide="credit-card" class="h-6 w-6"></i>
                         </span>
-                        <span class="block text-lg font-bold text-slate-900">Configuración de pagos</span>
+                        <span class="block text-lg font-bold text-slate-900">Métodos de pago</span>
                         <span class="mt-2 block text-sm leading-relaxed text-slate-500">Guardar instrucciones para ACH, Yappy, efectivo, tarjetas y crédito.</span>
                         <span class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-violet-700">Abrir módulo <i data-lucide="arrow-right" class="h-4 w-4"></i></span>
                     </button>
@@ -744,7 +788,7 @@
                         <span class="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 transition group-hover:bg-emerald-600 group-hover:text-white">
                             <i data-lucide="file-signature" class="h-6 w-6"></i>
                         </span>
-                        <span class="block text-lg font-bold text-slate-900">Contratos y cobros</span>
+                        <span class="block text-lg font-bold text-slate-900">Contratos</span>
                         <span class="mt-2 block text-sm leading-relaxed text-slate-500">Controlar compromisos mensuales, vencimientos y pagos por cliente.</span>
                         <span class="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-emerald-700">Abrir módulo <i data-lucide="arrow-right" class="h-4 w-4"></i></span>
                     </button>
@@ -856,7 +900,7 @@
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="openSubscriptionPanel('payment')" class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500">
+                        <button type="button" onclick="openSubscriptionPanel('payment')" class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
                             <i data-lucide="circle-dollar-sign" class="h-4 w-4"></i> Registrar pago
                         </button>
                         <button type="button" onclick="openSubscriptionPanel('request', 'Prórroga')" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Solicitar prórroga</button>
@@ -898,7 +942,7 @@
                     <p class="text-[11px] text-slate-500">El pago queda pendiente de verificación por el equipo de Vendors, S.A.</p>
                     <div class="flex justify-end gap-2">
                         <button type="button" onclick="closeSubscriptionPanel()" class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
-                        <button type="submit" class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500">Enviar pago</button>
+                        <button type="submit" class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Enviar pago</button>
                     </div>
                 </form>
             </div>
@@ -958,7 +1002,8 @@
                 <p class="text-xs font-bold uppercase tracking-[0.18em] text-sky-700">Usuarios de la empresa</p>
                 <h1 class="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">Equipo</h1>
                 <p class="mt-2 text-sm leading-relaxed text-slate-500">Invita colaboradores de confianza; solo las cuentas con invitación a esta empresa pueden acceder.</p>
-                <p class="mt-1 text-xs font-medium text-slate-500">ID de empresa: <span id="team-company-id" class="font-mono text-slate-700">—</span></p>
+                <p class="mt-1 text-xs text-slate-500">El panel de Cobros de clientes está disponible para administradores de plataforma.</p>
+                <p class="mt-1 text-xs font-medium text-slate-500">ID de empresa: <span id="team-company-id" class="font-mono text-slate-700">—</span> <button type="button" onclick="copyCompanyId()" class="ml-1 rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Copiar</button></p>
                 <p id="team-plan-summary" class="mt-3 text-xs font-semibold text-sky-800"></p>
             </div>
             <form id="team-invite-form" onsubmit="inviteTeamMember(event)" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1024,7 +1069,7 @@
                     </div>
                 </div>
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <button id="client-form-submit" type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500">Guardar cliente</button>
+                    <button id="client-form-submit" type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">Guardar cliente</button>
                     <button id="client-form-cancel" type="button" onclick="resetCatalogClientForm()" class="hidden rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
                 </div>
             </form>
@@ -1036,9 +1081,9 @@
                         <p id="client-catalog-count" class="mt-1 text-xs text-slate-500">0 clientes</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <input id="client-catalog-search" type="search" oninput="renderClientCatalog()" placeholder="Buscar cliente..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:w-56">
+                        <input id="client-catalog-search" aria-label="Buscar cliente" type="search" oninput="renderClientCatalog()" placeholder="Buscar cliente..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:w-56">
                         <button type="button" onclick="downloadClientsCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV completo</button>
-                        <button type="button" onclick="printClientsPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">PDF completo</button>
+                        <button type="button" onclick="printClientsPdf()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">PDF completo</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -1063,7 +1108,7 @@
                     <button type="button" onclick="downloadReportCsv()" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
                         <i data-lucide="download" class="h-4 w-4"></i> CSV
                     </button>
-                    <button type="button" onclick="printReportPdf()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500">
+                    <button type="button" onclick="printReportPdf()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800">
                         <i data-lucide="printer" class="h-4 w-4"></i> PDF
                     </button>
                 </div>
@@ -1103,8 +1148,8 @@
                 </div>
                 <div class="flex flex-wrap items-end gap-2">
                     <div><label for="receivables-as-of" class="mb-1 block text-xs font-semibold text-slate-600">Calcular al</label><input id="receivables-as-of" type="date" onchange="renderReceivables()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
-                    <button type="button" onclick="downloadReceivablesCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV</button>
-                    <button type="button" onclick="printReceivablesPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">PDF</button>
+                    <button type="button" onclick="downloadReceivablesCsv()" title="Exporta las cuentas por cobrar filtradas" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV filtrado</button>
+                    <button type="button" onclick="printReceivablesPdf()" title="Imprime las cuentas por cobrar filtradas" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">PDF filtrado</button>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -1139,11 +1184,16 @@
                         </div>
                     </div>
                     <div class="flex shrink-0 gap-2">
-                        <button type="button" onclick="downloadPaymentsCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV</button>
-                        <button type="button" onclick="printPaymentsPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">PDF</button>
+                        <button type="button" onclick="downloadPaymentsCsv()" title="Exporta los métodos de pago" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV métodos</button>
+                        <button type="button" onclick="printPaymentsPdf()" title="Imprime los métodos de pago" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">PDF métodos</button>
                     </div>
                 </div>
             </div>
+
+            <p id="payments-permissions-note" class="hidden items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+                <i data-lucide="lock" class="h-4 w-4 shrink-0"></i>
+                Solo el propietario o un administrador pueden editar los datos de pago de la empresa.
+            </p>
 
             <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -1211,19 +1261,19 @@
                 <h2 class="text-lg font-bold text-slate-900">Empresas</h2>
                 <p class="mt-1 text-sm text-slate-500">Selecciona una empresa para ver y editar sus datos, o crea una nueva.</p>
                 <div class="mt-4 flex flex-wrap items-center gap-2">
-                    <select id="platform-token-company" onchange="renderPlatformCompanyInfo()" class="min-w-[260px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"></select>
+                    <select id="platform-token-company" aria-label="Seleccionar empresa" onchange="renderPlatformCompanyInfo()" class="min-w-[260px] rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"></select>
                     <button type="button" onclick="generatePlatformPaymentToken()" class="rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-500">Generar token</button>
                 </div>
                 <div id="platform-company-info" class="mt-3 hidden rounded-xl border border-slate-200 bg-slate-50 p-4"></div>
                 <p id="platform-token-result" class="mt-3 hidden break-all rounded-lg bg-slate-900 px-3 py-2 font-mono text-xs text-emerald-300"></p>
-                <details class="mt-4 rounded-xl border border-slate-200 p-4">
+                <details open class="mt-4 rounded-xl border border-slate-200 p-4">
                     <summary class="cursor-pointer text-sm font-bold text-slate-800">Crear empresa</summary>
                     <p class="mt-1 text-xs text-slate-500">Da de alta una empresa cliente y envía la invitación al propietario por correo.</p>
                     <div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <label class="text-xs font-semibold text-slate-600">Nombre de la empresa<input id="platform-company-name" maxlength="200" placeholder="Ej. Comercial Norte" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                         <label class="text-xs font-semibold text-slate-600">Correo del propietario<input id="platform-company-owner" type="email" maxlength="254" placeholder="propietario@empresa.com" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                         <label class="text-xs font-semibold text-slate-600">Plan<select id="platform-company-plan" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option value="basic">Básico</option><option value="professional">Profesional</option><option value="enterprise">Empresarial</option></select></label>
-                        <div class="flex items-end"><button type="button" onclick="createPlatformCompany()" class="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Crear empresa</button></div>
+                        <div class="flex items-end"><button type="button" onclick="createPlatformCompany()" class="w-full rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Crear empresa</button></div>
                     </div>
                 </details>
             </section>
@@ -1234,7 +1284,7 @@
                         <h2 class="text-lg font-bold text-slate-900">Contratos de servicio</h2>
                         <p class="mt-1 text-sm text-slate-500">Crea contratos para las empresas clientes, envíalos por correo y comparte su portal.</p>
                     </div>
-                    <button type="button" onclick="toggleServiceContractForm()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Nuevo contrato</button>
+                    <button type="button" onclick="toggleServiceContractForm()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Nuevo contrato</button>
                 </div>
                 <form id="service-contract-form" onsubmit="createServiceContract(event)" class="mt-4 hidden rounded-xl border border-slate-200 p-4">
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1262,7 +1312,7 @@
                     </div>
                     <div class="mt-3 flex justify-end gap-2">
                         <button type="button" onclick="toggleServiceContractForm(false)" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
-                        <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Crear contrato</button>
+                        <button type="submit" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Crear contrato</button>
                     </div>
                 </form>
                 <div id="service-contracts-table" class="mt-4"></div>
@@ -1303,7 +1353,7 @@
                         <input id="contracts-month" type="month" onchange="renderContracts()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <button type="button" onclick="downloadContractsCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV mensual</button>
-                    <button type="button" onclick="printContractsPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">PDF mensual</button>
+                    <button type="button" onclick="printContractsPdf()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">PDF mensual</button>
                 </div>
             </div>
 
@@ -1429,7 +1479,7 @@
                 </div>
                 <p id="contract-client-help" class="mt-3 hidden text-xs text-amber-700">Agrega primero un cliente en el catálogo para crear un contrato.</p>
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <button id="contract-form-submit" type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500">Guardar contrato</button>
+                    <button id="contract-form-submit" type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">Guardar contrato</button>
                     <button id="contract-form-cancel" type="button" onclick="resetContractForm()" class="hidden rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar edición</button>
                 </div>
             </form>
@@ -1440,6 +1490,10 @@
                         <h2 class="font-bold text-slate-900">Contratos guardados</h2>
                         <p id="contract-list-count" class="mt-1 text-xs text-slate-500">0 contratos</p>
                     </div>
+                    <label class="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                        <span class="sr-only">Buscar contrato</span>
+                        <input id="contracts-search" oninput="renderContractList()" type="search" placeholder="Buscar cliente o concepto…" class="w-56 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal outline-none focus:border-emerald-500">
+                    </label>
                 </div>
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[850px] text-left text-sm">
@@ -1502,7 +1556,7 @@
             <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <div class="flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 md:w-96">
                     <i data-lucide="search" class="h-4 w-4 text-slate-400"></i>
-                    <input id="improvements-search" oninput="renderImprovements()" placeholder="Buscar commit, módulo o detalle…" class="w-full bg-transparent text-sm outline-none">
+                    <input id="improvements-search" aria-label="Buscar mejora" oninput="renderImprovements()" placeholder="Buscar commit, módulo o detalle…" class="w-full bg-transparent text-sm outline-none">
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" onclick="exportImprovementsCsv()" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"><i data-lucide="download" class="h-4 w-4"></i> CSV</button>
@@ -1516,7 +1570,7 @@
                 <div class="overflow-x-auto">
                     <table class="w-full min-w-[820px] text-left text-sm">
                         <thead class="border-b border-slate-200 bg-slate-50 text-xs uppercase text-slate-500">
-                            <tr><th class="px-5 py-3">Commit / fecha</th><th class="px-5 py-3">Actualización detallada</th><th class="px-5 py-3">Push</th><th class="px-5 py-3 text-right">Fuente</th></tr>
+                            <tr><th class="px-5 py-3"><button type="button" onclick="toggleImprovementsSort()" class="inline-flex items-center gap-1 font-bold uppercase tracking-wide hover:text-slate-700">Commit / fecha <span id="improvements-sort-icon">↓</span></button></th><th class="px-5 py-3">Actualización detallada</th><th class="px-5 py-3">Push</th><th class="px-5 py-3 text-right">Fuente</th></tr>
                         </thead>
                         <tbody id="improvements-tbody" class="divide-y divide-slate-100"></tbody>
                     </table>
@@ -1532,6 +1586,11 @@
 
             <!-- COLUMNA IZQUIERDA: FORMULARIO DE AJUSTES Y DETALLES (6 cols en lg) -->
             <div class="no-print lg:col-span-6 space-y-5">
+
+                <div class="flex flex-wrap gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm">
+                    <button type="button" id="editor-subtab-invoice" onclick="setEditorSection('invoice')" class="flex-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white transition-colors">Factura</button>
+                    <button type="button" id="editor-subtab-issuer" onclick="setEditorSection('issuer')" class="flex-1 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-100">Emisor y ajustes</button>
+                </div>
 
                 <!-- Banner de Modo Edición (Visible solo al ajustar una factura existente) -->
                 <div id="editing-banner" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
@@ -1550,7 +1609,7 @@
                 </div>
 
                 <!-- SECCIÓN 1: METADATOS DE LA FACTURA -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <section class="editor-invoice-block bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                     <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-100">
                         <div class="flex items-center gap-2.5">
                             <div class="p-2 bg-slate-900 text-white rounded-xl">
@@ -1566,7 +1625,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Número de Factura *</label>
+                            <label for="inv-number" class="block text-xs font-semibold text-slate-700 mb-1">Número de Factura *</label>
                             <div class="relative flex items-center">
                                 <input type="text" id="inv-number" oninput="updatePreview()" placeholder="FAC-0001" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                                 <button type="button" onclick="autoIncrementNumber()" title="Siguiente número correlativo" class="absolute right-2 p-1.5 text-slate-400 hover:text-emerald-600 rounded-lg hover:bg-slate-100 transition">
@@ -1576,7 +1635,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Estado de la Factura</label>
+                            <label for="inv-status" class="block text-xs font-semibold text-slate-700 mb-1">Estado de la Factura</label>
                             <select id="inv-status" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-800 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                                 <option value="Pendiente">Pendiente de Pago</option>
                                 <option value="Pagada">Pagada</option>
@@ -1589,17 +1648,17 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Emisión</label>
+                            <label for="inv-date" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Emisión</label>
                             <input type="date" id="inv-date" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Vencimiento</label>
+                            <label for="inv-due-date" class="block text-xs font-semibold text-slate-700 mb-1">Fecha de Vencimiento</label>
                             <input type="date" id="inv-due-date" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                         </div>
 
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Condición / Método de Pago</label>
+                            <label for="inv-payment-terms" class="block text-xs font-semibold text-slate-700 mb-1">Condición / Método de Pago</label>
                             <select id="inv-payment-terms" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-800 bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none transition">
                                 <option value="Contado">Contado</option>
                                 <option value="Transferencia Bancaria (ACH)">Transferencia Bancaria (ACH)</option>
@@ -1614,7 +1673,7 @@
                 </section>
 
                 <!-- SECCIÓN 2: DATOS DEL EMISOR (Colapsable y persistente) -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <section class="editor-issuer-block hidden bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
                     <button type="button" onclick="toggleAccordion('issuer-body', 'issuer-chevron')" class="w-full flex items-center justify-between p-5 text-left hover:bg-slate-50/80 transition">
                         <div class="flex items-center gap-2.5">
                             <div class="p-2 bg-slate-100 text-slate-700 rounded-xl">
@@ -1657,7 +1716,7 @@
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" onclick="downloadIssuerCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Exportar emisor CSV</button>
-                            <button type="button" onclick="printIssuerPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Exportar emisor PDF</button>
+                            <button type="button" onclick="printIssuerPdf()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Exportar emisor PDF</button>
                         </div>
                         <p class="text-[11px] text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
                             <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
@@ -1667,7 +1726,7 @@
                 </section>
 
                 <!-- SECCIÓN 3: DATOS DEL CLIENTE -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <section class="editor-invoice-block bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                     <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
                         <div class="p-2 bg-blue-50 text-blue-600 rounded-xl">
                             <i data-lucide="user-check" class="w-4 h-4"></i>
@@ -1686,34 +1745,34 @@
                             </select>
                         </div>
                         <div class="sm:col-span-3">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre / Razón Social del Cliente *</label>
+                            <label for="client-name" class="block text-xs font-semibold text-slate-700 mb-1">Nombre / Razón Social del Cliente *</label>
                             <input type="text" id="client-name" oninput="updatePreview()" placeholder="Ej. Corporación Logística del Istmo, S.A." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">RUC / Cédula / Pasaporte</label>
+                            <label for="client-ruc" class="block text-xs font-semibold text-slate-700 mb-1">RUC / Cédula / Pasaporte</label>
                             <input type="text" id="client-ruc" oninput="updatePreview()" placeholder="Ej. 8-800-1234 o 155700123-2-2024" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">D.V. (Opcional)</label>
+                            <label for="client-dv" class="block text-xs font-semibold text-slate-700 mb-1">D.V. (Opcional)</label>
                             <input type="text" id="client-dv" oninput="updatePreview()" placeholder="Ej. 12" maxlength="4" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Teléfono</label>
+                            <label for="client-phone" class="block text-xs font-semibold text-slate-700 mb-1">Teléfono</label>
                             <input type="text" id="client-phone" oninput="updatePreview()" placeholder="+507 6123-4567" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div class="sm:col-span-2">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
+                            <label for="client-email" class="block text-xs font-semibold text-slate-700 mb-1">Correo Electrónico</label>
                             <input type="email" id="client-email" oninput="updatePreview()" placeholder="cuentasporpagar@cliente.com" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                         <div class="sm:col-span-3">
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Dirección</label>
+                            <label for="client-address" class="block text-xs font-semibold text-slate-700 mb-1">Dirección</label>
                             <input type="text" id="client-address" oninput="updatePreview()" placeholder="Colón, Zona Libre / Ciudad de Panamá..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                         </div>
                     </div>
                 </section>
 
                 <!-- SECCIÓN 4: DESCRIPCIÓN DEL PAGO, ÍTEMS E ITBMS (7%) -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <section class="editor-invoice-block bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
                         <div class="flex items-center gap-2.5">
                             <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
@@ -1728,8 +1787,8 @@
                         <!-- Control Global Rápido de ITBMS -->
                         <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
                             <span class="text-xs font-semibold text-slate-700">ITBMS 7% Global:</span>
-                            <button type="button" onclick="setAllItemsItbms(true)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-600 text-white hover:bg-emerald-700 transition">Aplicar a todos</button>
-                            <button type="button" onclick="setAllItemsItbms(false)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-300 text-slate-800 hover:bg-slate-400 transition">Exento todos</button>
+                            <button type="button" onclick="setAllItemsItbms(true)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-700 text-white hover:bg-emerald-700 transition">Aplicar a todos</button>
+                            <button type="button" onclick="setAllItemsItbms(false)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-700 text-slate-100 hover:bg-slate-600 transition">Exento todos</button>
                         </div>
                     </div>
 
@@ -1745,7 +1804,7 @@
                 </section>
 
                 <!-- SECCIÓN 5: AJUSTES DE DESCUENTO Y NOTAS ADICIONALES -->
-                <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
+                <section class="editor-invoice-block bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5">
                     <div class="flex items-center gap-2.5 mb-4 pb-3 border-b border-slate-100">
                         <div class="p-2 bg-purple-50 text-purple-600 rounded-xl">
                             <i data-lucide="percent" class="w-4 h-4"></i>
@@ -1758,7 +1817,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Descuento Global</label>
+                            <label for="discount-type" class="block text-xs font-semibold text-slate-700 mb-1">Tipo de Descuento Global</label>
                             <select id="discount-type" onchange="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                                 <option value="none">Sin descuento</option>
                                 <option value="percent">Porcentaje (%)</option>
@@ -1766,25 +1825,25 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-700 mb-1">Valor del Descuento</label>
+                            <label for="discount-value" class="block text-xs font-semibold text-slate-700 mb-1">Valor del Descuento</label>
                             <input type="number" id="discount-value" min="0" step="0.01" value="0" oninput="updatePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none" placeholder="0.00">
                         </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">Notas adicionales / Términos</label>
+                        <label for="inv-notes" class="block text-xs font-semibold text-slate-700 mb-1">Notas adicionales / Términos</label>
                         <textarea id="inv-notes" rows="3" oninput="updatePreview()" placeholder="Ej. Gracias por su preferencia. Agrega aquí cualquier nota adicional para el cliente." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none"></textarea>
                     </div>
                 </section>
 
                 <!-- BARRA DE ACCIONES DEL FORMULARIO -->
-                <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
+                <div class="editor-invoice-block bg-slate-900 text-white rounded-2xl p-4 shadow-lg flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <p class="text-xs text-slate-400">Total General Calculado</p>
                         <p id="form-bottom-total" class="text-xl font-extrabold text-emerald-400">$0.00 USD</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <button type="button" onclick="saveInvoiceToHistory()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-sm transition">
+                        <button type="button" onclick="saveInvoiceToHistory()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition">
                             <i data-lucide="save" class="w-4 h-4"></i>
                             <span id="save-btn-label">Guardar Factura</span>
                         </button>
@@ -1802,7 +1861,7 @@
             </div>
 
             <!-- COLUMNA DERECHA: VISTA PREVIA EN TIEMPO REAL DE LA FACTURA (6 cols en lg) -->
-            <div id="preview-container" class="lg:col-span-6">
+            <div id="preview-container" class="lg:col-span-6 lg:sticky lg:top-4">
                 <div class="no-print flex items-center justify-between mb-3 px-1">
                     <div class="flex items-center gap-2">
                         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -1841,7 +1900,7 @@
                     <!-- Bloque Cliente y Metadatos -->
                     <div id="invoice-parties" class="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6 border-b border-slate-200 text-xs">
                         <div class="bg-slate-50/80 p-4 rounded-xl border border-slate-100">
-                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Facturar A (Guía)</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Facturar A (Guía)</p>
                             <p id="prev-client-name" class="text-sm font-bold text-slate-900 mb-1">Nombre del Cliente</p>
                             <p id="prev-client-ruc" class="font-medium text-slate-600 mb-1">RUC / Cédula: —</p>
                             <p id="prev-client-address" class="text-slate-500 leading-relaxed mb-1">Dirección del cliente</p>
@@ -1924,7 +1983,7 @@
                     </div>
 
                     <!-- Pie del Documento -->
-                    <div id="invoice-footer" class="mt-10 pt-4 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center text-[11px] text-slate-400 gap-2">
+                    <div id="invoice-footer" class="mt-10 pt-4 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center text-[11px] text-slate-500 gap-2">
                         <p>Documento comercial generado electrónicamente • República de Panamá</p>
                         <p>Moneda de curso legal: USD ($)</p>
                     </div>
@@ -1980,11 +2039,11 @@
             <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
                 <div class="relative flex-1">
                     <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
-                    <input type="text" id="history-search" oninput="renderHistoryTable()" placeholder="Buscar por N° de factura, cliente o RUC..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
+                    <input type="text" aria-label="Buscar en el historial" id="history-search" oninput="renderHistoryTable()" placeholder="Buscar por N° de factura, cliente o RUC..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
                 </div>
 
                 <div class="flex flex-wrap items-center gap-3">
-                    <select id="history-status-filter" onchange="renderHistoryTable()" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:border-emerald-500 outline-none">
+                    <select id="history-status-filter" aria-label="Filtrar historial por estado" onchange="renderHistoryTable()" class="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:border-emerald-500 outline-none">
                         <option value="ALL">Todos los estados</option>
                         <option value="Pagada">Pagadas</option>
                         <option value="Pendiente">Pendientes</option>
@@ -2167,20 +2226,26 @@
         });
 
         async function apiRequest(url, options = {}) {
-            const response = await fetch(url, {
-                ...options,
-                headers: { 'Content-Type': 'application/json', ...options.headers },
-                credentials: 'same-origin'
-            });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                if (response.status === 401 &&
-                    !['/api/auth/login', '/api/auth/setup', '/api/auth/migrate'].includes(url)) {
-                    showAuthView();
+            const loadingBar = document.getElementById('global-loading');
+            if (loadingBar) loadingBar.classList.remove('hidden');
+            try {
+                const response = await fetch(url, {
+                    ...options,
+                    headers: { 'Content-Type': 'application/json', ...options.headers },
+                    credentials: 'same-origin'
+                });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    if (response.status === 401 &&
+                        !['/api/auth/login', '/api/auth/setup', '/api/auth/migrate'].includes(url)) {
+                        showAuthView();
+                    }
+                    throw new Error(result.error || `Error del servidor (${response.status})`);
                 }
-                throw new Error(result.error || `Error del servidor (${response.status})`);
+                return result;
+            } finally {
+                if (loadingBar) loadingBar.classList.add('hidden');
             }
-            return result;
         }
 
         function showAuthView() {
@@ -2349,6 +2414,14 @@
             platformAdmin = Boolean(data.platformAdmin);
             const teamCompanyId = document.getElementById('team-company-id');
             if (teamCompanyId) teamCompanyId.textContent = currentCompany?.id || '—';
+            try {
+                const subscriptionData = await apiRequest('/api/subscription');
+                if (subscriptionData.state) {
+                    localStorage.setItem(subscriptionStorageKey(), JSON.stringify(subscriptionData.state));
+                }
+            } catch (error) {
+                // El portal de suscripción es opcional.
+            }
             resendConfigured = Boolean(data.resendConfigured);
             const canManageTeam = ['owner', 'admin'].includes(currentCompany?.role);
             document.getElementById('home-team-card').classList.toggle('hidden', !canManageTeam);
@@ -2519,6 +2592,7 @@
                         <div class="flex-1">
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Descripción del Producto / Servicio / Pago</label>
                             <input type="text" value="${escapeHtml(item.description)}"
+                                aria-label="Descripción del ítem"
                                 oninput="updateItemField(${index}, 'description', this.value)"
                                 placeholder="Ej. Honorarios profesionales, Venta de equipo, Mantenimiento..."
                                 class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 outline-none">
@@ -2534,6 +2608,7 @@
                         <div class="col-span-1 sm:col-span-3">
                             <label class="block text-[11px] font-semibold text-slate-600 mb-1">Cantidad</label>
                             <input type="number" min="0.01" step="any" value="${item.qty}"
+                                aria-label="Cantidad"
                                 oninput="updateItemField(${index}, 'qty', parseFloat(this.value) || 0)"
                                 class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-800 focus:border-emerald-500 outline-none">
                         </div>
@@ -2543,6 +2618,7 @@
                             <div class="relative">
                                 <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">$</span>
                                 <input type="number" min="0" step="0.01" value="${item.price}"
+                                    aria-label="Monto unitario en USD"
                                     oninput="updateItemField(${index}, 'price', parseFloat(this.value) || 0)"
                                     class="w-full rounded-lg border border-slate-300 bg-white pl-6 pr-2.5 py-1.5 text-sm font-medium text-slate-800 focus:border-emerald-500 outline-none">
                             </div>
@@ -2553,7 +2629,7 @@
                             <button type="button" onclick="toggleItemItbms(${index})"
                                 class="w-full py-1.5 px-2.5 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition ${
                                     item.itbms
-                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                    ? 'bg-emerald-700 text-white border-emerald-600 shadow-xs'
                                     : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
                                 }">
                                 <i data-lucide="${item.itbms ? 'check-square' : 'square'}" class="w-3.5 h-3.5"></i>
@@ -2879,6 +2955,21 @@
                 document.getElementById('inv-number').focus();
                 return;
             }
+            if (!document.getElementById('client-name').value.trim()) {
+                showToast('Selecciona o escribe el cliente de la factura.', 'error');
+                document.getElementById('client-name').focus();
+                return;
+            }
+            if (!Array.isArray(invoiceItems) || invoiceItems.length === 0) {
+                showToast('Agrega al menos una línea a la factura.', 'error');
+                return;
+            }
+            const invalidLine = invoiceItems.find(item =>
+                !String(item.description || '').trim() || !(Number(item.qty) > 0));
+            if (invalidLine) {
+                showToast('Cada línea necesita una descripción y una cantidad mayor que cero.', 'error');
+                return;
+            }
             if (document.getElementById('inv-status').value === 'Anulada' &&
                 !document.getElementById('inv-void-reason').value.trim()) {
                 showToast('Indica el motivo de anulación para guardar la factura.', 'error');
@@ -3168,7 +3259,7 @@
                 const actions = document.createElement('div');
                 actions.className = 'inline-flex gap-2';
                 [
-                    ['Usar', () => useCatalogClientAndOpen(client.id), 'bg-emerald-600 text-white hover:bg-emerald-500'],
+                    ['Usar', () => useCatalogClientAndOpen(client.id), 'bg-emerald-700 text-white hover:bg-emerald-800'],
                     ['Detalles', () => showClientDetails(client.id), 'border border-slate-300 text-slate-700 hover:bg-slate-50'],
                     ['Editar', () => editCatalogClient(client.id), 'border border-slate-300 text-slate-700 hover:bg-slate-50'],
                     ['Eliminar', () => requestDeleteCatalogClient(client.id), 'border border-rose-200 text-rose-700 hover:bg-rose-50']
@@ -3579,7 +3670,7 @@
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = primary
-                    ? 'rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500'
+                    ? 'rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800'
                     : 'rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50';
                 button.textContent = label;
                 button.addEventListener('click', action);
@@ -4685,7 +4776,7 @@
                         dateInput.className = 'rounded-lg border border-slate-300 px-2 py-1.5 text-xs';
                         const payButton = document.createElement('button');
                         payButton.type = 'button';
-                        payButton.className = 'rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500';
+                        payButton.className = 'rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800';
                         payButton.textContent = 'Registrar pago';
                         payButton.addEventListener('click', () =>
                             registerContractChargePayment(contract.id, dueDate, dateInput.value, payButton)
@@ -4863,10 +4954,17 @@
             const tbody = document.getElementById('contracts-tbody');
             tbody.replaceChildren();
             const invoiceCounts = getContractInvoiceCounts();
-            document.getElementById('contract-list-count').textContent =
-                `${savedContracts.length.toLocaleString('es-PA')} contrato${savedContracts.length === 1 ? '' : 's'}`;
-            document.getElementById('contracts-empty').classList.toggle('hidden', savedContracts.length > 0);
-            savedContracts.forEach(contract => {
+            const contractsSearch = (document.getElementById('contracts-search')?.value || '').trim().toLowerCase();
+            const contractsToList = contractsSearch
+                ? savedContracts.filter(contract => `${getContractClientName(contract)} ${contract.description || ''}`.toLowerCase().includes(contractsSearch))
+                : savedContracts;
+            document.getElementById('contract-list-count').textContent = contractsSearch
+                ? `${contractsToList.length.toLocaleString('es-PA')} de ${savedContracts.length.toLocaleString('es-PA')} contrato(s)`
+                : `${savedContracts.length.toLocaleString('es-PA')} contrato${savedContracts.length === 1 ? '' : 's'}`;
+            const contractsEmpty = document.getElementById('contracts-empty');
+            contractsEmpty.classList.toggle('hidden', contractsToList.length > 0);
+            contractsEmpty.textContent = contractsSearch ? 'No hay contratos que coincidan con la búsqueda.' : 'Aún no hay contratos guardados.';
+            contractsToList.forEach(contract => {
                 const row = document.createElement('tr');
                 const clientCell = document.createElement('td');
                 clientCell.className = 'px-4 py-3';
@@ -4928,7 +5026,7 @@
                 if (state.canStart) {
                     const startButton = document.createElement('button');
                     startButton.type = 'button';
-                    startButton.className = 'rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500';
+                    startButton.className = 'rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800';
                     startButton.textContent = 'Empezar a cobrar';
                     startButton.addEventListener('click', () => requestStartContractCollection(contract.id));
                     actions.appendChild(startButton);
@@ -5327,6 +5425,9 @@
             } catch (error) {
                 // Sin almacenamiento disponible.
             }
+            if (typeof apiRequest === 'function') {
+                apiRequest('/api/subscription', { method: 'PUT', body: JSON.stringify({ state }) }).catch(() => {});
+            }
         }
 
         function subscriptionMoney(amount, currency = 'USD') {
@@ -5501,6 +5602,13 @@
         // =========================================================================
         const IMPROVEMENTS_REPO = 'https://github.com/Thekila1884/FacturaPRO/commit/';
         const IMPROVEMENTS = [
+            { hash: '3071a5f', dateTime: '2026-12-14T21:28:16-05:00', type: 'feat', title: 'Editor por sub-pestañas y tablas más útiles', detail: 'El editor separa Factura de Emisor y ajustes, la vista previa queda fija al hacer scroll, los contratos se pueden buscar y el registro de mejoras se ordena por fecha.', area: 'Experiencia / Interfaz' },
+            { hash: '0bd3e18', dateTime: '2026-12-14T20:57:54-05:00', type: 'feat', title: 'Accesibilidad, exportaciones y persistencia', detail: 'Etiquetas en búsquedas y filtros, exportaciones con alcance explícito, barra global de carga, enlace para saltar al contenido, cierre del menú con Escape, copia del ID de empresa y respaldo del portal de suscripción en el servidor.', area: 'Experiencia / Accesibilidad' },
+            { hash: '820be5e', dateTime: '2026-12-14T20:44:09-05:00', type: 'fix', title: 'Módulo activo visible en móvil', detail: 'El encabezado móvil muestra el nombre del módulo actual para no perder el contexto al cerrar el menú lateral.', area: 'Experiencia / Navegación' },
+            { hash: 'b9ddc5f', dateTime: '2026-12-14T20:43:02-05:00', type: 'fix', title: 'Datos de pago solo para propietario o admin', detail: 'Los campos de métodos de pago quedan en solo lectura para miembros y el servidor rechaza sus cambios con 403.', area: 'Autenticación / Permisos' },
+            { hash: '0663096', dateTime: '2026-12-14T20:41:01-05:00', type: 'fix', title: 'Contraste accesible en todo el sistema', detail: 'Se corrigen 255 avisos de contraste: botones verdes, etiquetas del sidebar, textos indigo/sky del tema oscuro, pie de factura y botones claros.', area: 'Accesibilidad / Interfaz' },
+            { hash: 'a47f2e1', dateTime: '2026-12-14T20:35:29-05:00', type: 'fix', title: 'Etiquetas asociadas en el generador', detail: 'Los 17 controles del generador de facturas ya tienen etiqueta accesible (for/id o aria-label), incluidos los campos dinámicos de las líneas.', area: 'Accesibilidad / Facturación' },
+            { hash: 'fb04969', dateTime: '2026-12-14T20:33:04-05:00', type: 'fix', title: 'Validación al guardar facturas', detail: 'No se puede guardar una factura sin cliente o sin líneas válidas; la regla se aplica en el navegador y en el servidor.', area: 'Facturación / Validación' },
             { hash: '80c1246', dateTime: '2026-12-14T19:42:21-05:00', type: 'feat', title: 'Formato FacturaPro y servicios en el portal del cliente', detail: 'La factura y el contrato imprimibles usan la identidad de FacturaPro, detallan los servicios utilizados y los datos de pago. Se corrige el documento plano y el emisor por defecto.', area: 'Portal del cliente / Documentos' },
             { hash: '28c89a8', dateTime: '2026-12-14T19:00:38-05:00', type: 'feat', title: 'Detalle de factura, correcciones y comprobantes en el portal del cliente', detail: 'El cliente puede abrir cada factura, ver los datos de pago, descargarla en PDF, solicitar una corrección y adjuntar su comprobante. El administrador ve las correcciones y descarga los comprobantes desde Cobros.', area: 'Portal del cliente / Facturación' },
             { hash: '152c828', dateTime: '2026-12-14T17:50:24-05:00', type: 'fix', title: 'Portal del cliente publicado y detalles de empresa ampliados', detail: 'El portal-contrato.html se copia al build de Vercel (corrige el 404 del enlace del cliente) y el panel de empresa muestra contratos, facturas pendientes y servicios vinculados.', area: 'Cobros / Empresas / Despliegue' },
@@ -5515,6 +5623,7 @@
             { hash: 'f5171dd', dateTime: '2026-12-08T10:46:25-05:00', type: 'feat', title: 'Invitaciones de colaboradores', detail: 'Se restauran las invitaciones por correo para sumar usuarios a la empresa con roles.', area: 'Equipo / Autenticación' }
         ];
         let improvementsFilter = 'all';
+        let improvementsSortDir = 'desc';
 
         function formatImprovementDate(dateTime) {
             return `${dateTime.slice(0, 10)} ${dateTime.slice(11, 19)} (UTC${dateTime.slice(19)})`;
@@ -5522,10 +5631,13 @@
 
         function visibleImprovements() {
             const term = document.getElementById('improvements-search')?.value.trim().toLowerCase() || '';
-            return IMPROVEMENTS.filter(item =>
+            const visible = IMPROVEMENTS.filter(item =>
                 (improvementsFilter === 'all' || item.type === improvementsFilter) &&
                 (!term || `${item.hash} ${item.title} ${item.detail} ${item.area}`.toLowerCase().includes(term))
             );
+            return visible.sort((a, b) => improvementsSortDir === 'desc'
+                ? b.dateTime.localeCompare(a.dateTime)
+                : a.dateTime.localeCompare(b.dateTime));
         }
 
         function renderImprovements() {
@@ -5558,6 +5670,13 @@
                     <td class="px-5 py-4 text-right"><a href="${IMPROVEMENTS_REPO}${item.hash}" target="_blank" rel="noreferrer" title="Ver commit en GitHub" class="inline-flex rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-blue-600"><i data-lucide="external-link" class="h-4 w-4"></i></a></td>
                 </tr>`).join('');
             lucide.createIcons();
+        }
+
+        function toggleImprovementsSort() {
+            improvementsSortDir = improvementsSortDir === 'desc' ? 'asc' : 'desc';
+            const icon = document.getElementById('improvements-sort-icon');
+            if (icon) icon.textContent = improvementsSortDir === 'desc' ? '↓' : '↑';
+            renderImprovements();
         }
 
         function setImprovementsFilter(value) {
@@ -5647,7 +5766,7 @@
                     <td class="px-3 py-3 text-xs text-slate-500">${escapeHtml(payment.source)}<br><small>${escapeHtml(payment.reportedByName || '')}</small></td>
                     <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${payment.status === 'Aprobado' ? 'bg-emerald-50 text-emerald-700' : payment.status === 'Rechazado' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${payment.status}</span>${payment.reviewNote ? `<br><small class="text-slate-400">${escapeHtml(payment.reviewNote)}</small>` : ''}</td>
                     <td class="px-3 py-3 text-right">${payment.status === 'Pendiente'
-                        ? `<div class="flex justify-end gap-1.5"><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Aprobado')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Aprobar</button><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Rechazado')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Rechazar</button></div>`
+                        ? `<div class="flex justify-end gap-1.5"><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Aprobado')" class="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-800">Aprobar</button><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Rechazado')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Rechazar</button></div>`
                         : '<small class="text-slate-400">Revisado</small>'}</td>
                 </tr>`).join('')}</tbody>
             </table></div>`
@@ -5704,7 +5823,7 @@
                 <div class="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-3">
                     <label class="text-xs font-semibold text-slate-600">Nombre de la empresa<input id="platform-edit-name" maxlength="200" value="${escapeHtml(company.name)}" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Plan<select id="platform-edit-plan" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">${[['basic', 'Básico'], ['professional', 'Profesional'], ['enterprise', 'Empresarial']].map(([value, label]) => `<option value="${value}" ${(company.plan || 'basic') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-                    <div class="flex items-end"><button type="button" onclick="savePlatformCompany()" class="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Guardar cambios</button></div>
+                    <div class="flex items-end"><button type="button" onclick="savePlatformCompany()" class="w-full rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Guardar cambios</button></div>
                 </div>`;
             container.classList.remove('hidden');
         }
@@ -5830,7 +5949,7 @@
                         <td class="px-3 py-3 text-right"><div class="flex flex-wrap justify-end gap-1.5">
                             <button type="button" onclick="openServiceInvoiceDetails('${invoice.id}','${invoice.companyId}')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Detalles</button>
                             ${invoice.status === 'Pendiente' || invoice.status === 'Vencida'
-                                ? `<button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Pagada')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Marcar pagada</button><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Anulada')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Anular</button>`
+                                ? `<button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Pagada')" class="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-800">Marcar pagada</button><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Anulada')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Anular</button>`
                                 : ''}
                         </div></td>
                     </tr>`).join('')}</tbody>
@@ -6028,6 +6147,24 @@
             }
         }
 
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') toggleAppSidebar(false);
+        });
+
+        async function copyCompanyId() {
+            const value = document.getElementById('team-company-id')?.textContent?.trim() || '';
+            if (!value || value === '—') {
+                showToast('No hay un ID de empresa para copiar.', 'error');
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(value);
+                showToast('ID de empresa copiado.', 'success');
+            } catch (error) {
+                showToast(`No se pudo copiar: ${value}`, 'error');
+            }
+        }
+
         function toggleAppSidebar(force) {
             const sidebar = document.getElementById('app-sidebar');
             const backdrop = document.getElementById('app-sidebar-backdrop');
@@ -6036,6 +6173,31 @@
             sidebar.classList.toggle('is-open', open);
             if (backdrop) backdrop.classList.toggle('hidden', !open);
             document.body.classList.toggle('overflow-hidden', open && window.innerWidth < 1024);
+        }
+
+        function setEditorSection(section) {
+            const issuer = section === 'issuer';
+            document.querySelectorAll('.editor-invoice-block').forEach(el => el.classList.toggle('hidden', issuer));
+            document.querySelectorAll('.editor-issuer-block').forEach(el => el.classList.toggle('hidden', !issuer));
+            const invoiceButton = document.getElementById('editor-subtab-invoice');
+            const issuerButton = document.getElementById('editor-subtab-issuer');
+            if (invoiceButton) invoiceButton.className = issuer
+                ? 'flex-1 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-100'
+                : 'flex-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white transition-colors';
+            if (issuerButton) issuerButton.className = issuer
+                ? 'flex-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white transition-colors'
+                : 'flex-1 rounded-lg px-3 py-2 text-xs font-bold text-slate-500 transition-colors hover:bg-slate-100';
+            if (issuer) document.getElementById('issuer-body')?.classList.remove('hidden');
+        }
+
+        function applyPaymentsPermissions() {
+            const canEdit = ['owner', 'admin'].includes(currentCompany?.role);
+            document.querySelectorAll('#payments-view textarea').forEach(field => {
+                field.readOnly = !canEdit;
+                field.classList.toggle('opacity-60', !canEdit);
+                field.classList.toggle('cursor-not-allowed', !canEdit);
+            });
+            document.getElementById('payments-permissions-note')?.classList.toggle('hidden', canEdit);
         }
 
         async function switchTab(tabName) {
@@ -6081,7 +6243,7 @@
                 team: document.getElementById('tab-btn-team'),
                 improvements: document.getElementById('tab-btn-improvements')
             };
-            const activeClasses = 'flex w-full items-center gap-3 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors';
+            const activeClasses = 'flex w-full items-center gap-3 rounded-lg bg-emerald-700 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors';
             const inactiveClasses = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white';
 
             Object.entries(views).forEach(([name, view]) => {
@@ -6111,6 +6273,8 @@
                 renderTeamMembers();
             } else if (tabName === 'plans') {
                 renderSubscriptionPortal();
+            } else if (tabName === 'payments') {
+                applyPaymentsPermissions();
             } else if (tabName === 'billing') {
                 if (!platformAdmin) {
                     showToast('Solo la administración de plataforma puede ver los cobros.', 'error');
@@ -6120,6 +6284,14 @@
             } else if (tabName === 'improvements') {
                 renderImprovements();
             }
+            const viewTitles = {
+                home: 'Inicio', editor: 'Generador y Ajustes', history: 'Historial y Facturas',
+                clients: 'Clientes', reports: 'Reportes', receivables: 'Por cobrar',
+                payments: 'Métodos de pago', billing: 'Cobros de clientes', contracts: 'Contratos',
+                plans: 'Planes', team: 'Equipo', improvements: 'Mejoras'
+            };
+            const mobileTitle = document.getElementById('mobile-view-title');
+            if (mobileTitle) mobileTitle.textContent = viewTitles[tabName] || 'FacturaPro';
             toggleAppSidebar(false);
             lucide.createIcons();
         }
