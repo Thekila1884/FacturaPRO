@@ -478,6 +478,41 @@
         #global-loading > div { height: 100%; width: 35%; background: #34d399; animation: loading-slide 1.1s linear infinite; }
         @keyframes loading-slide { 0% { transform: translateX(-120%); } 100% { transform: translateX(420%); } }
 
+        #contract-print-area { display: none; }
+        .contract-doc { color: #172033; font-size: 12px; }
+        .contract-doc .doc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; border-bottom: 3px solid #059669; padding-bottom: 14px; }
+        .contract-doc .doc-brand { display: flex; align-items: center; gap: 10px; }
+        .contract-doc .doc-mark { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #059669; color: #fff; font-size: 18px; font-weight: 800; }
+        .contract-doc .doc-brand strong { font-size: 18px; letter-spacing: -.03em; }
+        .contract-doc .doc-brand small { display: block; color: #64748b; font-size: 10px; }
+        .contract-doc .doc-meta { text-align: right; }
+        .contract-doc .doc-label { color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+        .contract-doc .doc-meta strong { display: block; margin-top: 2px; font-family: ui-monospace, monospace; font-size: 12px; }
+        .contract-doc .doc-issuer { display: flex; justify-content: space-between; gap: 20px; margin: 16px 0; }
+        .contract-doc .doc-issuer strong { font-size: 13px; }
+        .contract-doc .doc-issuer p { margin: 2px 0; color: #64748b; font-size: 11px; }
+        .contract-doc .doc-dates { text-align: right; white-space: nowrap; }
+        .contract-doc .doc-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+        .contract-doc .doc-parties > div { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; }
+        .contract-doc .doc-parties small { color: #94a3b8; font-size: 8px; font-weight: 800; letter-spacing: .8px; }
+        .contract-doc .doc-parties strong { display: block; margin: 4px 0 2px; font-size: 13px; }
+        .contract-doc .doc-parties p { margin: 2px 0; color: #64748b; font-size: 11px; }
+        .contract-doc .doc-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        .contract-doc .doc-table th { padding: 7px 8px; background: #f0fdf9; color: #047857; font-size: 9px; letter-spacing: .6px; text-align: left; text-transform: uppercase; }
+        .contract-doc .doc-table td { padding: 9px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
+        .contract-doc h3 { margin: 18px 0 6px; color: #047857; font-size: 10px; letter-spacing: .7px; text-transform: uppercase; }
+        .contract-doc .doc-note { margin: 14px 0 0; border-left: 3px solid #10b981; border-radius: 6px; background: #f8fafc; padding: 9px 11px; color: #475569; font-size: 11px; line-height: 1.6; }
+        .contract-doc .doc-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; margin-top: 54px; }
+        .contract-doc .doc-signatures > div { border-top: 1px solid #334155; padding-top: 8px; }
+        .contract-doc .doc-signatures p { margin: 0; font-size: 11px; font-weight: 600; }
+        .contract-doc .doc-signatures small { color: #94a3b8; font-size: 10px; }
+        .contract-doc .doc-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 34px; border-top: 1px solid #e2e8f0; padding-top: 10px; color: #94a3b8; font-size: 9px; }
+        @media print {
+            body.printing-contract > *:not(#contract-print-area) { display: none !important; }
+            body.printing-contract #contract-print-area { display: block !important; }
+            @page { margin: 16mm; }
+        }
+
         /* Barra lateral de módulos */
         #app-sidebar { transform: translateX(-100%); transition: transform .3s ease; }
         #app-sidebar.is-open { transform: translateX(0); }
@@ -1304,6 +1339,18 @@
                         <label class="text-xs font-semibold text-slate-600">Monto<input id="service-contract-amount" type="number" min="0.01" step="0.01" required value="50" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                         <label class="text-xs font-semibold text-slate-600">Moneda<select id="service-contract-currency" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option>USD</option><option>COP</option><option>MXN</option><option>EUR</option></select></label>
                         <label class="text-xs font-semibold text-slate-600">Ciclo<select id="service-contract-cycle" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option>Mensual</option><option>Anual</option></select></label>
+                        <div class="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-3">
+                            Métodos de pago aceptados
+                            <div class="mt-2 flex flex-wrap gap-x-4 gap-y-2 text-sm font-normal text-slate-700">
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-payment-method" value="Contado"> Contado</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-payment-method" value="Transferencia Bancaria (ACH)"> Transferencia Bancaria (ACH)</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-payment-method" value="Yappy Comercial"> Yappy Comercial</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-payment-method" value="Efectivo"> Efectivo</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-payment-method" value="Tarjeta de Crédito / Débito"> Tarjeta de Crédito / Débito</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-payment-method" value="Crédito 15 días"> Crédito 15 días</label>
+                                <label class="inline-flex items-center gap-2"><input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="service-contract-payment-method" value="Crédito 30 días"> Crédito 30 días</label>
+                            </div>
+                        </div>
                         <label class="text-xs font-semibold text-slate-600">Inicio<input id="service-contract-start" type="date" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                         <label class="text-xs font-semibold text-slate-600">Fin (opcional)<input id="service-contract-end" type="date" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                         <label class="text-xs font-semibold text-slate-600">Correo del cliente (opcional)<input id="service-contract-email" type="email" maxlength="254" placeholder="Si se deja vacío se usa el propietario" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
@@ -1338,6 +1385,23 @@
                     <button type="button" onclick="closeServiceInvoiceModal()" aria-label="Cerrar" class="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50">✕</button>
                 </header>
                 <div id="service-invoice-modal-body" class="max-h-[70vh] overflow-y-auto p-5"></div>
+            </section>
+        </div>
+
+        <div id="service-contract-edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm" onclick="if (event.target === this) closeServiceContractEditModal()">
+            <section role="dialog" aria-modal="true" class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                <header class="flex items-center justify-between border-b border-slate-200 p-5">
+                    <h2 class="text-lg font-bold text-slate-900">Editar métodos de pago</h2>
+                    <button type="button" onclick="closeServiceContractEditModal()" aria-label="Cerrar" class="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50">✕</button>
+                </header>
+                <div class="p-5">
+                    <p id="service-contract-edit-title" class="text-sm font-semibold text-slate-800"></p>
+                    <div id="service-contract-edit-methods" class="mt-3 grid gap-2 sm:grid-cols-2"></div>
+                    <div class="mt-5 flex justify-end gap-2">
+                        <button type="button" onclick="closeServiceContractEditModal()" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                        <button type="button" onclick="saveServiceContractPayments()" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500">Guardar</button>
+                    </div>
+                </div>
             </section>
         </div>
 
@@ -2134,6 +2198,8 @@
     </div>
 
     <!-- CONTENEDOR DE NOTIFICACIONES TOAST -->
+    <div id="contract-print-area"></div>
+
     <div id="toast-container" class="no-print fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
     <!-- LÓGICA DE APLICACIÓN EN JAVASCRIPT -->
@@ -4889,65 +4955,75 @@
                 email: document.getElementById('issuer-email').value.trim(),
                 address: document.getElementById('issuer-address').value.trim()
             };
-            const issuerDetails = [
-                issuer.ruc ? `RUC: ${issuer.ruc}` : '',
-                issuer.dv ? `DV: ${issuer.dv}` : '',
-                issuer.address,
-                issuer.phone ? `Tel: ${issuer.phone}` : '',
-                issuer.email
-            ].filter(Boolean).join(' • ');
-            const report = createPrintDocument(
-                issuer.name,
-                issuerDetails || 'FacturaPro Panamá'
-            );
-            if (!report) return;
-            const { printDocument, printWindow } = report;
-            const contractTitle = printDocument.createElement('h2');
-            contractTitle.textContent = 'CONTRATO DE SERVICIOS';
-            printDocument.body.appendChild(contractTitle);
-            appendPrintFields(printDocument, printDocument.body, [
-                ['Contrato', contract.id],
-                ['Fecha de registro', formatDateReadable(contract.createdAt?.slice(0, 10))],
-                ['Cliente / razón social', client.name],
-                ['RUC / identificación', client.ruc],
-                ['D.V.', client.dv],
-                ['Teléfono', client.phone],
-                ['Correo electrónico', client.email],
-                ['Dirección', client.address],
-                ['Servicio / concepto', contract.description],
-                ['Intervalo de cobro', `Cada ${contract.billingIntervalDays || 30} días`],
-                ['Monto por período', contract.defaultChargeAmount
-                    ? formatUSD(contract.defaultChargeAmount)
-                    : 'Por definir'],
-                ['Fecha de inicio', formatDateReadable(contract.startDate || `${contract.startMonth}-01`)],
-                ['Fecha de finalización', contract.endDate ? formatDateReadable(contract.endDate) : 'Indefinida'],
-                ['Estado', getContractCollectionState(contract).label],
-                ['Inicio del cobro', contract.collectionStartedAt ? formatDateReadable(contract.collectionStartedAt.slice(0, 10)) : 'Aún no iniciado'],
-                ['Notas', contract.notes || '—']
-            ]);
-            const note = printDocument.createElement('p');
-            note.textContent = 'Este documento refleja las condiciones registradas. El seguimiento de cobros se activa por separado, el monto se define en cada período y no se generan facturas automáticamente.';
-            printDocument.body.appendChild(note);
-            const signatureTitle = printDocument.createElement('h3');
-            signatureTitle.textContent = 'Aceptación y firmas';
-            printDocument.body.appendChild(signatureTitle);
-            const signatureGrid = printDocument.createElement('div');
-            signatureGrid.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:48px;margin-top:64px;';
-            [
-                [`Por el emisor: ${issuer.name}`, 'Nombre y firma'],
-                [`Por el cliente: ${client.name}`, 'Nombre y firma']
-            ].forEach(([name, label]) => {
-                const signature = printDocument.createElement('div');
-                signature.style.cssText = 'border-top:1px solid #334155;padding-top:8px;min-height:44px;';
-                const nameLine = printDocument.createElement('p');
-                nameLine.textContent = name;
-                const signatureLine = printDocument.createElement('p');
-                signatureLine.textContent = label;
-                signature.append(nameLine, signatureLine);
-                signatureGrid.appendChild(signature);
-            });
-            printDocument.body.appendChild(signatureGrid);
-            launchPrintDialog(printWindow);
+            const printArea = document.getElementById('contract-print-area');
+            if (!printArea) {
+                showToast('No se pudo preparar la impresión del contrato.', 'error');
+                return;
+            }
+            const state = getContractCollectionState(contract);
+            const startDate = contract.startDate || `${contract.startMonth}-01`;
+            const nextChargeDate = getContractNextChargeDate(contract);
+            printArea.innerHTML = `
+                <div class="contract-doc">
+                    <header class="doc-head">
+                        <div class="doc-brand"><span class="doc-mark">F</span><div><strong>FacturaPro</strong><small>Gestión comercial · Panamá · USD</small></div></div>
+                        <div class="doc-meta"><span class="doc-label">CONTRATO DE SERVICIO</span><strong>${escapeHtml(contract.id)}</strong></div>
+                    </header>
+                    <section class="doc-issuer">
+                        <div>
+                            <strong>${escapeHtml(issuer.name)}</strong>
+                            ${issuer.address ? `<p>${escapeHtml(issuer.address)}</p>` : ''}
+                            ${issuer.email || issuer.phone ? `<p>${[issuer.email, issuer.phone].filter(Boolean).map(escapeHtml).join(' · ')}</p>` : ''}
+                            ${issuer.ruc ? `<p>RUC ${escapeHtml(issuer.ruc)}${issuer.dv ? ` · DV ${escapeHtml(issuer.dv)}` : ''}</p>` : ''}
+                        </div>
+                        <div class="doc-dates">
+                            <p><b>Registrado:</b> ${formatDateReadable(contract.createdAt?.slice(0, 10))}</p>
+                            <p><b>Inicio:</b> ${formatDateReadable(startDate)}</p>
+                            <p><b>Fin:</b> ${contract.endDate ? formatDateReadable(contract.endDate) : 'Indefinida'}</p>
+                            <p><b>Estado:</b> ${escapeHtml(state.label)}</p>
+                        </div>
+                    </section>
+                    <section class="doc-parties">
+                        <div>
+                            <small>CLIENTE / RAZÓN SOCIAL</small>
+                            <strong>${escapeHtml(client.name)}</strong>
+                            ${client.ruc ? `<p>RUC ${escapeHtml(client.ruc)}${client.dv ? ` · DV ${escapeHtml(client.dv)}` : ''}</p>` : ''}
+                            ${client.email ? `<p>${escapeHtml(client.email)}</p>` : ''}
+                            ${client.phone ? `<p>${escapeHtml(client.phone)}</p>` : ''}
+                            ${client.address ? `<p>${escapeHtml(client.address)}</p>` : ''}
+                        </div>
+                        <div>
+                            <small>SERVICIO / CONCEPTO</small>
+                            <strong>${escapeHtml(contract.description)}</strong>
+                            <p>Cobro cada ${Number(contract.billingIntervalDays) || 30} días</p>
+                            ${contract.paymentMethod ? `<p><b>Método de pago:</b> ${escapeHtml(contract.paymentMethod)}</p>` : ''}
+                        </div>
+                    </section>
+                    <table class="doc-table">
+                        <thead><tr><th>Monto por período</th><th>Inicio del cobro</th><th>Próximo cobro</th><th>Facturas</th></tr></thead>
+                        <tbody><tr>
+                            <td><b>${contract.defaultChargeAmount ? formatUSD(contract.defaultChargeAmount) : 'Por definir'}</b></td>
+                            <td>${contract.collectionStartedAt ? formatDateReadable(contract.collectionStartedAt.slice(0, 10)) : 'Aún no iniciado'}</td>
+                            <td>${nextChargeDate ? formatDateReadable(nextChargeDate) : '—'}</td>
+                            <td>${(getContractInvoiceCounts().get(contract.id) || 0).toLocaleString('es-PA')} generada(s)</td>
+                        </tr></tbody>
+                    </table>
+                    ${contract.notes ? `<h3>Notas</h3><p style="margin:0;color:#475569">${escapeHtml(contract.notes)}</p>` : ''}
+                    <p class="doc-note">Este documento refleja las condiciones registradas. El seguimiento de cobros se activa por separado, el monto se define en cada período y no se generan facturas automáticamente.</p>
+                    <section class="doc-signatures">
+                        <div><p>Por el emisor: ${escapeHtml(issuer.name)}</p><small>Nombre y firma</small></div>
+                        <div><p>Por el cliente: ${escapeHtml(client.name)}</p><small>Nombre y firma</small></div>
+                    </section>
+                    <footer class="doc-foot"><span>By Vendors, S.A.</span><span>vendedores.site</span><span>Documento generado por FacturaPro.</span></footer>
+                </div>`;
+            document.body.classList.add('printing-contract');
+            const cleanup = () => {
+                document.body.classList.remove('printing-contract');
+                window.removeEventListener('afterprint', cleanup);
+            };
+            window.addEventListener('afterprint', cleanup);
+            window.print();
+            setTimeout(cleanup, 2000);
         }
 
         function renderContractList() {
@@ -5890,6 +5966,7 @@
                     body: JSON.stringify({
                         companyId: document.getElementById('service-contract-company').value,
                         apps: selectedApps,
+                        paymentMethods: [...form.querySelectorAll('input[name="service-contract-payment-method"]:checked')].map(input => input.value),
                         title: document.getElementById('service-contract-title').value.trim(),
                         amount: Number(document.getElementById('service-contract-amount').value),
                         currency: document.getElementById('service-contract-currency').value,
@@ -5922,13 +5999,14 @@
                     <thead class="bg-slate-50 text-[10px] uppercase text-slate-500"><tr><th class="px-3 py-2">Empresa</th><th class="px-3 py-2">Contrato</th><th class="px-3 py-2">Servicio</th><th class="px-3 py-2">Monto</th><th class="px-3 py-2">Estado</th><th class="px-3 py-2 text-right">Acciones</th></tr></thead>
                     <tbody class="divide-y divide-slate-100">${platformServiceContracts.map(contract => `<tr>
                         <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(contract.companyName || '')}</strong><br><small class="text-slate-400">${escapeHtml(contract.companyId)}</small></td>
-                        <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(contract.title)}</strong><br><small class="text-slate-400">${formatDateReadable(contract.startDate)} – ${contract.endDate ? formatDateReadable(contract.endDate) : 'indefinido'}</small>${contract.sentTo ? `<br><small class="text-slate-400">Enviado a ${escapeHtml(contract.sentTo)}</small>` : ''}</td>
+                        <td class="px-3 py-3 text-xs"><strong class="text-slate-800">${escapeHtml(contract.title)}</strong><br><small class="text-slate-400">${formatDateReadable(contract.startDate)} – ${contract.endDate ? formatDateReadable(contract.endDate) : 'indefinido'}</small>${contract.sentTo ? `<br><small class="text-slate-400">Enviado a ${escapeHtml(contract.sentTo)}</small>` : ''}${Array.isArray(contract.paymentMethods) && contract.paymentMethods.length ? `<br><small class="text-slate-400">${contract.paymentMethods.map(method => escapeHtml(method)).join(' · ')}</small>` : ''}</td>
                         <td class="px-3 py-3 text-xs text-slate-600">${escapeHtml(contract.app)}</td>
                         <td class="px-3 py-3 text-xs font-bold text-slate-800">${formatUSD(contract.amount)}<br><small class="font-normal text-slate-400">/ ${contract.billingCycle === 'Anual' ? 'año' : 'mes'}</small></td>
                         <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${contract.status === 'Activo' ? 'bg-emerald-50 text-emerald-700' : contract.status === 'Cancelado' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(contract.status)}</span></td>
                         <td class="px-3 py-3 text-right"><div class="flex flex-wrap justify-end gap-1.5">
                             <button type="button" onclick="emailServiceContract('${contract.id}','${contract.companyId}')" class="rounded bg-blue-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-blue-600">Enviar</button>
                             <button type="button" onclick="shareServiceContract('${contract.id}','${contract.companyId}')" class="rounded border border-emerald-300 px-2 py-1 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Portal</button>
+                            <button type="button" onclick="editServiceContractPayments('${contract.id}','${contract.companyId}')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Editar</button>
                             <button type="button" onclick="createServiceInvoice('${contract.id}','${contract.companyId}')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Factura</button>
                             ${contract.status !== 'Activo' && contract.status !== 'Cancelado' ? `<button type="button" onclick="setServiceContractStatus('${contract.id}','${contract.companyId}','Activo')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Activar</button>` : ''}
                             ${contract.status !== 'Cancelado' ? `<button type="button" onclick="setServiceContractStatus('${contract.id}','${contract.companyId}','Cancelado')" class="rounded border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50">Cancelar</button>` : ''}
@@ -6076,6 +6154,42 @@
                 const objectUrl = URL.createObjectURL(blob);
                 window.open(objectUrl, '_blank', 'noopener');
                 setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        let editingServiceContract = null;
+        const SERVICE_PAYMENT_METHODS = ['Contado', 'Transferencia Bancaria (ACH)', 'Yappy Comercial', 'Efectivo', 'Tarjeta de Crédito / Débito', 'Crédito 15 días', 'Crédito 30 días'];
+
+        function editServiceContractPayments(contractId, companyId) {
+            const contract = platformServiceContracts.find(item => item.id === contractId && item.companyId === companyId);
+            if (!contract) return;
+            editingServiceContract = contract;
+            document.getElementById('service-contract-edit-title').textContent = `${contract.title} · ${contract.companyName || contract.companyId}`;
+            document.getElementById('service-contract-edit-methods').innerHTML = SERVICE_PAYMENT_METHODS.map(method => `
+                <label class="inline-flex items-center gap-2 text-sm text-slate-700">
+                    <input type="checkbox" class="h-4 w-4 rounded border-slate-300 text-emerald-600" name="edit-service-payment" value="${escapeHtml(method)}" ${(contract.paymentMethods || []).includes(method) ? 'checked' : ''}> ${escapeHtml(method)}
+                </label>`).join('');
+            document.getElementById('service-contract-edit-modal').classList.remove('hidden');
+        }
+
+        function closeServiceContractEditModal() {
+            document.getElementById('service-contract-edit-modal').classList.add('hidden');
+            editingServiceContract = null;
+        }
+
+        async function saveServiceContractPayments() {
+            if (!editingServiceContract) return;
+            const paymentMethods = [...document.querySelectorAll('input[name="edit-service-payment"]:checked')].map(input => input.value);
+            try {
+                await apiRequest(`/api/platform/contracts/${encodeURIComponent(editingServiceContract.id)}`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ companyId: editingServiceContract.companyId, paymentMethods })
+                });
+                showToast('Métodos de pago del contrato actualizados.', 'success');
+                closeServiceContractEditModal();
+                await loadPlatformPayments();
             } catch (error) {
                 showToast(error.message, 'error');
             }

@@ -1223,6 +1223,7 @@ async function getContractPortalData(token) {
                 services: Array.isArray(contract.apps) && contract.apps.length
                     ? contract.apps
                     : contract.app ? [contract.app] : [],
+                paymentMethods: Array.isArray(contract.paymentMethods) ? contract.paymentMethods : [],
                 startDate: contract.startDate || '',
                 endDate: contract.endDate || '',
                 billingIntervalDays: contract.billingCycle === 'Anual' ? 365 : 30,
@@ -1248,6 +1249,7 @@ async function getContractPortalData(token) {
             description: contract.description || '',
             services: [],
             paymentMethod: contract.paymentMethod || '',
+            paymentMethods: contract.paymentMethod ? [contract.paymentMethod] : [],
             startDate: getContractStartDate(contract),
             endDate: getContractEndDate(contract),
             billingIntervalDays: Number(contract.billingIntervalDays || 30),
@@ -2828,10 +2830,20 @@ function validateServiceContract(input, companyName) {
         .filter(Boolean))].slice(0, 10);
     if (!apps.length) fail('Selecciona al menos un servicio.');
     if (apps.some(value => value.length > 40)) fail('El nombre de un servicio es demasiado largo.');
+    const rawMethods = Array.isArray(input.paymentMethods) ? input.paymentMethods : [];
+    const paymentMethods = [...new Set(rawMethods
+        .filter(value => typeof value === 'string')
+        .map(value => value.trim())
+        .filter(Boolean))].slice(0, 10);
+    if (paymentMethods.length !== new Set(rawMethods.map(value => typeof value === 'string' ? value.trim() : value)).size) {
+        fail('Los métodos de pago no son válidos.');
+    }
+    if (paymentMethods.some(value => value.length > 60)) fail('El nombre de un método de pago es demasiado largo.');
     return {
         companyName,
         apps,
         app: apps.join(' · '),
+        paymentMethods,
         title,
         amount: roundedAmount,
         currency: ['USD', 'COP', 'MXN', 'EUR'].includes(input.currency) ? input.currency : 'USD',
@@ -3404,7 +3416,13 @@ async function handleApi(request, response, url) {
         const current = companyId ? await getSettingValue(companyId, key) : null;
         if (!current) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
         const status = SERVICE_CONTRACT_STATUSES.includes(body.status) ? body.status : current.status;
-        const value = { ...current, status, updatedAt: new Date().toISOString() };
+        const paymentMethods = Array.isArray(body.paymentMethods)
+            ? [...new Set(body.paymentMethods
+                .filter(value => typeof value === 'string')
+                .map(value => value.trim())
+                .filter(Boolean))].slice(0, 10)
+            : (Array.isArray(current.paymentMethods) ? current.paymentMethods : []);
+        const value = { ...current, status, paymentMethods, updatedAt: new Date().toISOString() };
         await saveSettingValue(companyId, key, value);
         return jsonResponse(response, 200, { contract: { ...value, id: contractId, companyId } });
     }
