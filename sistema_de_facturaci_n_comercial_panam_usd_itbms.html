@@ -45,10 +45,10 @@
             border-color: #334155 !important;
         }
         #auth-view button[type="submit"] {
-            background-color: #059669;
+            background-color: #047857;
         }
         #auth-view button[type="submit"]:hover {
-            background-color: #10b981;
+            background-color: #059669;
         }
         #auth-view input,
         #main-workspace input:not([type="checkbox"]):not([type="radio"]),
@@ -79,6 +79,10 @@
         }
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="bg-slate-200"] {
             background-color: #334155 !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="bg-indigo-50"],
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="bg-indigo-100"] {
+            background-color: #27304d !important;
         }
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="bg-emerald-50"],
         #auth-view [class~="bg-emerald-50"] {
@@ -152,6 +156,20 @@
         }
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-blue-600"] {
             color: #60a5fa !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-indigo-700"],
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-indigo-800"] {
+            color: #a5b4fc !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-indigo-600"] {
+            color: #818cf8 !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-sky-700"],
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-sky-800"] {
+            color: #7dd3fc !important;
+        }
+        #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-sky-600"] {
+            color: #38bdf8 !important;
         }
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-amber-700"],
         #main-workspace :not(#invoice-paper):not(#invoice-paper *)[class~="text-amber-800"] {
@@ -496,7 +514,7 @@
                     <p id="auth-password-hint" class="hidden text-xs text-slate-500 mt-1">Usa al menos 12 caracteres.</p>
                 </div>
                 <p id="auth-error" class="hidden text-sm text-rose-700 bg-rose-50 border border-rose-100 rounded-lg p-3" role="alert"></p>
-                <button id="auth-submit" type="submit" class="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 transition">
+                <button id="auth-submit" type="submit" class="w-full rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 transition">
                     Iniciar sesión
                 </button>
             </form>
@@ -518,9 +536,9 @@
             </button>
         </div>
         <nav class="flex-1 overflow-y-auto px-2 py-3" aria-label="Módulos de FacturaPro">
-            <p class="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">Principal</p>
+            <p class="px-3 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Principal</p>
             <div class="space-y-1">
-                <button id="tab-btn-home" onclick="switchTab('home')" class="flex w-full items-center gap-3 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors">
+                <button id="tab-btn-home" onclick="switchTab('home')" class="flex w-full items-center gap-3 rounded-lg bg-emerald-700 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors">
                     <i data-lucide="house" class="h-4 w-4"></i>
                     <span>Inicio</span>
                 </button>
@@ -534,7 +552,7 @@
                     <span id="history-count-badge" class="ml-auto rounded-full bg-slate-700 px-2 py-0.5 text-xs text-slate-200">0</span>
                 </button>
             </div>
-            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Comercial</p>
+            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Comercial</p>
             <div class="space-y-1">
                 <button id="tab-btn-clients" onclick="switchTab('clients')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
                     <i data-lucide="users-round" class="h-4 w-4"></i>
@@ -549,7 +567,7 @@
                     <span>Por cobrar</span>
                 </button>
             </div>
-            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Administración</p>
+            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
             <div class="space-y-1">
                 <button id="tab-btn-payments" onclick="switchTab('payments')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
                     <i data-lucide="credit-card" class="h-4 w-4"></i>
@@ -572,7 +590,7 @@
                     <span>Equipo</span>
                 </button>
             </div>
-            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Sistema</p>
+            <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Sistema</p>
             <div class="space-y-1">
                 <button id="tab-btn-improvements" onclick="switchTab('improvements')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
                     <i data-lucide="sparkles" class="h-4 w-4"></i>
@@ -581,7 +599,7 @@
             </div>
         </nav>
         <div class="border-t border-slate-800 px-4 py-3">
-            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Vendors, S.A.</p>
+            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Vendors, S.A.</p>
             <a href="https://www.vendedores.site/" target="_blank" rel="noopener noreferrer" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-400 hover:text-emerald-300">vendedores.site <i data-lucide="arrow-up-right" class="h-3 w-3"></i></a>
         </div>
     </aside>
@@ -619,7 +637,7 @@
                         <i data-lucide="file-plus-2" class="w-4 h-4 text-emerald-400"></i>
                         <span class="hidden md:inline">Nueva Factura</span>
                     </button>
-                    <button id="header-print-button" onclick="window.print()" class="hidden flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors">
+                    <button id="header-print-button" onclick="window.print()" class="hidden flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm transition-colors">
                         <i data-lucide="printer" class="w-4 h-4"></i>
                         <span>Imprimir / PDF</span>
                     </button>
@@ -678,7 +696,7 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" onclick="downloadDashboardCsv()" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV</button>
-                            <button type="button" onclick="printDashboardPdf()" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">PDF</button>
+                            <button type="button" onclick="printDashboardPdf()" class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800">PDF</button>
                             <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">USD</span>
                         </div>
                     </div>
@@ -856,7 +874,7 @@
                         </div>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="openSubscriptionPanel('payment')" class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500">
+                        <button type="button" onclick="openSubscriptionPanel('payment')" class="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
                             <i data-lucide="circle-dollar-sign" class="h-4 w-4"></i> Registrar pago
                         </button>
                         <button type="button" onclick="openSubscriptionPanel('request', 'Prórroga')" class="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Solicitar prórroga</button>
@@ -898,7 +916,7 @@
                     <p class="text-[11px] text-slate-500">El pago queda pendiente de verificación por el equipo de Vendors, S.A.</p>
                     <div class="flex justify-end gap-2">
                         <button type="button" onclick="closeSubscriptionPanel()" class="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
-                        <button type="submit" class="rounded-md bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500">Enviar pago</button>
+                        <button type="submit" class="rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">Enviar pago</button>
                     </div>
                 </form>
             </div>
@@ -1024,7 +1042,7 @@
                     </div>
                 </div>
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <button id="client-form-submit" type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500">Guardar cliente</button>
+                    <button id="client-form-submit" type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">Guardar cliente</button>
                     <button id="client-form-cancel" type="button" onclick="resetCatalogClientForm()" class="hidden rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
                 </div>
             </form>
@@ -1038,7 +1056,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <input id="client-catalog-search" type="search" oninput="renderClientCatalog()" placeholder="Buscar cliente..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500 sm:w-56">
                         <button type="button" onclick="downloadClientsCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV completo</button>
-                        <button type="button" onclick="printClientsPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">PDF completo</button>
+                        <button type="button" onclick="printClientsPdf()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">PDF completo</button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">
@@ -1063,7 +1081,7 @@
                     <button type="button" onclick="downloadReportCsv()" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
                         <i data-lucide="download" class="h-4 w-4"></i> CSV
                     </button>
-                    <button type="button" onclick="printReportPdf()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500">
+                    <button type="button" onclick="printReportPdf()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-800">
                         <i data-lucide="printer" class="h-4 w-4"></i> PDF
                     </button>
                 </div>
@@ -1104,7 +1122,7 @@
                 <div class="flex flex-wrap items-end gap-2">
                     <div><label for="receivables-as-of" class="mb-1 block text-xs font-semibold text-slate-600">Calcular al</label><input id="receivables-as-of" type="date" onchange="renderReceivables()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm"></div>
                     <button type="button" onclick="downloadReceivablesCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV</button>
-                    <button type="button" onclick="printReceivablesPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">PDF</button>
+                    <button type="button" onclick="printReceivablesPdf()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">PDF</button>
                 </div>
             </div>
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
@@ -1140,7 +1158,7 @@
                     </div>
                     <div class="flex shrink-0 gap-2">
                         <button type="button" onclick="downloadPaymentsCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV</button>
-                        <button type="button" onclick="printPaymentsPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">PDF</button>
+                        <button type="button" onclick="printPaymentsPdf()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">PDF</button>
                     </div>
                 </div>
             </div>
@@ -1223,7 +1241,7 @@
                         <label class="text-xs font-semibold text-slate-600">Nombre de la empresa<input id="platform-company-name" maxlength="200" placeholder="Ej. Comercial Norte" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                         <label class="text-xs font-semibold text-slate-600">Correo del propietario<input id="platform-company-owner" type="email" maxlength="254" placeholder="propietario@empresa.com" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                         <label class="text-xs font-semibold text-slate-600">Plan<select id="platform-company-plan" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option value="basic">Básico</option><option value="professional">Profesional</option><option value="enterprise">Empresarial</option></select></label>
-                        <div class="flex items-end"><button type="button" onclick="createPlatformCompany()" class="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Crear empresa</button></div>
+                        <div class="flex items-end"><button type="button" onclick="createPlatformCompany()" class="w-full rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Crear empresa</button></div>
                     </div>
                 </details>
             </section>
@@ -1234,7 +1252,7 @@
                         <h2 class="text-lg font-bold text-slate-900">Contratos de servicio</h2>
                         <p class="mt-1 text-sm text-slate-500">Crea contratos para las empresas clientes, envíalos por correo y comparte su portal.</p>
                     </div>
-                    <button type="button" onclick="toggleServiceContractForm()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Nuevo contrato</button>
+                    <button type="button" onclick="toggleServiceContractForm()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Nuevo contrato</button>
                 </div>
                 <form id="service-contract-form" onsubmit="createServiceContract(event)" class="mt-4 hidden rounded-xl border border-slate-200 p-4">
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1262,7 +1280,7 @@
                     </div>
                     <div class="mt-3 flex justify-end gap-2">
                         <button type="button" onclick="toggleServiceContractForm(false)" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
-                        <button type="submit" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Crear contrato</button>
+                        <button type="submit" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Crear contrato</button>
                     </div>
                 </form>
                 <div id="service-contracts-table" class="mt-4"></div>
@@ -1303,7 +1321,7 @@
                         <input id="contracts-month" type="month" onchange="renderContracts()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <button type="button" onclick="downloadContractsCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV mensual</button>
-                    <button type="button" onclick="printContractsPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">PDF mensual</button>
+                    <button type="button" onclick="printContractsPdf()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">PDF mensual</button>
                 </div>
             </div>
 
@@ -1429,7 +1447,7 @@
                 </div>
                 <p id="contract-client-help" class="mt-3 hidden text-xs text-amber-700">Agrega primero un cliente en el catálogo para crear un contrato.</p>
                 <div class="mt-4 flex flex-wrap gap-2">
-                    <button id="contract-form-submit" type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-500">Guardar contrato</button>
+                    <button id="contract-form-submit" type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">Guardar contrato</button>
                     <button id="contract-form-cancel" type="button" onclick="resetContractForm()" class="hidden rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar edición</button>
                 </div>
             </form>
@@ -1657,7 +1675,7 @@
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <button type="button" onclick="downloadIssuerCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Exportar emisor CSV</button>
-                            <button type="button" onclick="printIssuerPdf()" class="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Exportar emisor PDF</button>
+                            <button type="button" onclick="printIssuerPdf()" class="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Exportar emisor PDF</button>
                         </div>
                         <p class="text-[11px] text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
                             <i data-lucide="check-circle-2" class="w-3.5 h-3.5 shrink-0"></i>
@@ -1728,8 +1746,8 @@
                         <!-- Control Global Rápido de ITBMS -->
                         <div class="flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200">
                             <span class="text-xs font-semibold text-slate-700">ITBMS 7% Global:</span>
-                            <button type="button" onclick="setAllItemsItbms(true)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-600 text-white hover:bg-emerald-700 transition">Aplicar a todos</button>
-                            <button type="button" onclick="setAllItemsItbms(false)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-300 text-slate-800 hover:bg-slate-400 transition">Exento todos</button>
+                            <button type="button" onclick="setAllItemsItbms(true)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-700 text-white hover:bg-emerald-700 transition">Aplicar a todos</button>
+                            <button type="button" onclick="setAllItemsItbms(false)" class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-700 text-slate-100 hover:bg-slate-600 transition">Exento todos</button>
                         </div>
                     </div>
 
@@ -1784,7 +1802,7 @@
                         <p id="form-bottom-total" class="text-xl font-extrabold text-emerald-400">$0.00 USD</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2.5">
-                        <button type="button" onclick="saveInvoiceToHistory()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm shadow-sm transition">
+                        <button type="button" onclick="saveInvoiceToHistory()" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition">
                             <i data-lucide="save" class="w-4 h-4"></i>
                             <span id="save-btn-label">Guardar Factura</span>
                         </button>
@@ -1841,7 +1859,7 @@
                     <!-- Bloque Cliente y Metadatos -->
                     <div id="invoice-parties" class="grid grid-cols-1 sm:grid-cols-2 gap-6 py-6 border-b border-slate-200 text-xs">
                         <div class="bg-slate-50/80 p-4 rounded-xl border border-slate-100">
-                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Facturar A (Guía)</p>
+                            <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Facturar A (Guía)</p>
                             <p id="prev-client-name" class="text-sm font-bold text-slate-900 mb-1">Nombre del Cliente</p>
                             <p id="prev-client-ruc" class="font-medium text-slate-600 mb-1">RUC / Cédula: —</p>
                             <p id="prev-client-address" class="text-slate-500 leading-relaxed mb-1">Dirección del cliente</p>
@@ -1924,7 +1942,7 @@
                     </div>
 
                     <!-- Pie del Documento -->
-                    <div id="invoice-footer" class="mt-10 pt-4 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center text-[11px] text-slate-400 gap-2">
+                    <div id="invoice-footer" class="mt-10 pt-4 border-t border-slate-100 flex flex-col sm:flex-row justify-between items-center text-[11px] text-slate-500 gap-2">
                         <p>Documento comercial generado electrónicamente • República de Panamá</p>
                         <p>Moneda de curso legal: USD ($)</p>
                     </div>
@@ -2556,7 +2574,7 @@
                             <button type="button" onclick="toggleItemItbms(${index})"
                                 class="w-full py-1.5 px-2.5 rounded-lg text-xs font-bold border flex items-center justify-center gap-1.5 transition ${
                                     item.itbms
-                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                    ? 'bg-emerald-700 text-white border-emerald-600 shadow-xs'
                                     : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
                                 }">
                                 <i data-lucide="${item.itbms ? 'check-square' : 'square'}" class="w-3.5 h-3.5"></i>
@@ -3186,7 +3204,7 @@
                 const actions = document.createElement('div');
                 actions.className = 'inline-flex gap-2';
                 [
-                    ['Usar', () => useCatalogClientAndOpen(client.id), 'bg-emerald-600 text-white hover:bg-emerald-500'],
+                    ['Usar', () => useCatalogClientAndOpen(client.id), 'bg-emerald-700 text-white hover:bg-emerald-800'],
                     ['Detalles', () => showClientDetails(client.id), 'border border-slate-300 text-slate-700 hover:bg-slate-50'],
                     ['Editar', () => editCatalogClient(client.id), 'border border-slate-300 text-slate-700 hover:bg-slate-50'],
                     ['Eliminar', () => requestDeleteCatalogClient(client.id), 'border border-rose-200 text-rose-700 hover:bg-rose-50']
@@ -3597,7 +3615,7 @@
                 const button = document.createElement('button');
                 button.type = 'button';
                 button.className = primary
-                    ? 'rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500'
+                    ? 'rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800'
                     : 'rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50';
                 button.textContent = label;
                 button.addEventListener('click', action);
@@ -4703,7 +4721,7 @@
                         dateInput.className = 'rounded-lg border border-slate-300 px-2 py-1.5 text-xs';
                         const payButton = document.createElement('button');
                         payButton.type = 'button';
-                        payButton.className = 'rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500';
+                        payButton.className = 'rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800';
                         payButton.textContent = 'Registrar pago';
                         payButton.addEventListener('click', () =>
                             registerContractChargePayment(contract.id, dueDate, dateInput.value, payButton)
@@ -4946,7 +4964,7 @@
                 if (state.canStart) {
                     const startButton = document.createElement('button');
                     startButton.type = 'button';
-                    startButton.className = 'rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500';
+                    startButton.className = 'rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800';
                     startButton.textContent = 'Empezar a cobrar';
                     startButton.addEventListener('click', () => requestStartContractCollection(contract.id));
                     actions.appendChild(startButton);
@@ -5665,7 +5683,7 @@
                     <td class="px-3 py-3 text-xs text-slate-500">${escapeHtml(payment.source)}<br><small>${escapeHtml(payment.reportedByName || '')}</small></td>
                     <td class="px-3 py-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${payment.status === 'Aprobado' ? 'bg-emerald-50 text-emerald-700' : payment.status === 'Rechazado' ? 'bg-rose-50 text-rose-700' : 'bg-amber-50 text-amber-700'}">${payment.status}</span>${payment.reviewNote ? `<br><small class="text-slate-400">${escapeHtml(payment.reviewNote)}</small>` : ''}</td>
                     <td class="px-3 py-3 text-right">${payment.status === 'Pendiente'
-                        ? `<div class="flex justify-end gap-1.5"><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Aprobado')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Aprobar</button><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Rechazado')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Rechazar</button></div>`
+                        ? `<div class="flex justify-end gap-1.5"><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Aprobado')" class="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-800">Aprobar</button><button type="button" onclick="reviewPlatformPayment('${payment.companyId}','${payment.id}','Rechazado')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Rechazar</button></div>`
                         : '<small class="text-slate-400">Revisado</small>'}</td>
                 </tr>`).join('')}</tbody>
             </table></div>`
@@ -5722,7 +5740,7 @@
                 <div class="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-3">
                     <label class="text-xs font-semibold text-slate-600">Nombre de la empresa<input id="platform-edit-name" maxlength="200" value="${escapeHtml(company.name)}" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Plan<select id="platform-edit-plan" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">${[['basic', 'Básico'], ['professional', 'Profesional'], ['enterprise', 'Empresarial']].map(([value, label]) => `<option value="${value}" ${(company.plan || 'basic') === value ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
-                    <div class="flex items-end"><button type="button" onclick="savePlatformCompany()" class="w-full rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">Guardar cambios</button></div>
+                    <div class="flex items-end"><button type="button" onclick="savePlatformCompany()" class="w-full rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-800">Guardar cambios</button></div>
                 </div>`;
             container.classList.remove('hidden');
         }
@@ -5848,7 +5866,7 @@
                         <td class="px-3 py-3 text-right"><div class="flex flex-wrap justify-end gap-1.5">
                             <button type="button" onclick="openServiceInvoiceDetails('${invoice.id}','${invoice.companyId}')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Detalles</button>
                             ${invoice.status === 'Pendiente' || invoice.status === 'Vencida'
-                                ? `<button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Pagada')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Marcar pagada</button><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Anulada')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Anular</button>`
+                                ? `<button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Pagada')" class="rounded bg-emerald-700 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-800">Marcar pagada</button><button type="button" onclick="reviewServiceInvoice('${invoice.id}','${invoice.companyId}','Anulada')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Anular</button>`
                                 : ''}
                         </div></td>
                     </tr>`).join('')}</tbody>
@@ -6099,7 +6117,7 @@
                 team: document.getElementById('tab-btn-team'),
                 improvements: document.getElementById('tab-btn-improvements')
             };
-            const activeClasses = 'flex w-full items-center gap-3 rounded-lg bg-emerald-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors';
+            const activeClasses = 'flex w-full items-center gap-3 rounded-lg bg-emerald-700 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors';
             const inactiveClasses = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white';
 
             Object.entries(views).forEach(([name, view]) => {
