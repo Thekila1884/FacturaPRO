@@ -78,12 +78,12 @@ if (supabaseOrigin.protocol !== 'https:' &&
 }
 
 const defaultIssuer = {
-    name: 'Servicios Empresariales Istmo, S.A.',
-    ruc: '155712345-2-2024',
-    dv: '52',
-    phone: '+507 6234-5678',
-    email: 'facturacion@istmoservicios.com.pa',
-    address: 'Ciudad de Panamá, Ave. Balboa, Torre Financial, Of. 802',
+    name: 'Vendors, S.A.',
+    ruc: '',
+    dv: '',
+    phone: '',
+    email: 'soporte@vendedores.site',
+    address: 'Ciudad de Panamá, Panamá',
     achDetails: '',
     paymentDetails: defaultPaymentDetails
 };
@@ -1218,6 +1218,9 @@ async function getContractPortalData(token) {
                 id: share.contractId,
                 clientName: contract.companyName || '',
                 description: contract.title || 'Contrato de servicio',
+                services: Array.isArray(contract.apps) && contract.apps.length
+                    ? contract.apps
+                    : contract.app ? [contract.app] : [],
                 startDate: contract.startDate || '',
                 endDate: contract.endDate || '',
                 billingIntervalDays: contract.billingCycle === 'Anual' ? 365 : 30,
@@ -1241,6 +1244,7 @@ async function getContractPortalData(token) {
             id: share.contractId,
             clientName: contract.clientName || '',
             description: contract.description || '',
+            services: [],
             startDate: getContractStartDate(contract),
             endDate: getContractEndDate(contract),
             billingIntervalDays: Number(contract.billingIntervalDays || 30),

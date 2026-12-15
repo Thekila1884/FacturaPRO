@@ -73,6 +73,42 @@
         .action-status.ok { color: #047857; }
         .action-status.err { color: #b91c1c; }
         .note-box { border-left: 3px solid #10b981; border-radius: 6px; background: #f8fafc; padding: 8px 10px; color: #475569; font-size: 12px; }
+        .chip { display: inline-block; margin: 2px 4px 2px 0; border-radius: 999px; background: #ecfdf5; color: #047857; padding: 2px 8px; font-size: 10px; font-weight: 700; }
+        .services-line { margin: 0 0 18px; color: #64748b; font-size: 12px; }
+
+        /* Documento imprimible */
+        .print-area { display: none; }
+        .doc { color: #172033; font-size: 12px; }
+        .doc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; border-bottom: 3px solid #059669; padding-bottom: 14px; }
+        .doc-brand { display: flex; align-items: center; gap: 10px; }
+        .doc-mark { display: grid; width: 42px; height: 42px; place-items: center; border-radius: 12px; background: #059669; color: #fff; font-size: 18px; font-weight: 800; }
+        .doc-brand strong { font-size: 18px; letter-spacing: -.03em; }
+        .doc-brand small { display: block; color: #64748b; font-size: 10px; }
+        .doc-meta { text-align: right; }
+        .doc-label { color: #94a3b8; font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+        .doc-meta strong { display: block; margin-top: 2px; font-size: 16px; }
+        .doc-issuer { display: flex; justify-content: space-between; gap: 20px; margin: 16px 0; }
+        .doc-issuer strong { font-size: 13px; }
+        .doc-issuer p { margin: 2px 0; color: #64748b; font-size: 11px; }
+        .doc-dates { text-align: right; }
+        .doc-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+        .doc-parties > div { border: 1px solid #e2e8f0; border-radius: 8px; padding: 9px 11px; }
+        .doc-parties small { color: #94a3b8; font-size: 8px; font-weight: 800; letter-spacing: .8px; }
+        .doc-parties strong { display: block; margin-top: 3px; font-size: 12px; }
+        .doc-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+        .doc-table th { padding: 7px 8px; background: #f0fdf9; color: #047857; font-size: 9px; letter-spacing: .6px; text-align: left; text-transform: uppercase; }
+        .doc-table td { padding: 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
+        .doc-table th:last-child, .doc-table td:last-child { text-align: right; }
+        .doc-total { display: flex; justify-content: flex-end; gap: 24px; margin-top: 10px; font-size: 13px; font-weight: 700; }
+        .doc-pay { margin-top: 16px; border: 1px solid #d1fae5; border-radius: 8px; background: #f0fdf9; padding: 10px 12px; }
+        .doc-pay h3, .doc h3 { margin: 0 0 5px; color: #047857; font-size: 10px; letter-spacing: .7px; text-transform: uppercase; }
+        .doc-pay p { margin: 2px 0; color: #334155; font-size: 10.5px; }
+        .doc-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; border-top: 1px solid #e2e8f0; padding-top: 10px; color: #94a3b8; font-size: 9px; }
+        @media print {
+            .wrap, .modal-backdrop { display: none !important; }
+            .print-area { display: block !important; }
+            @page { margin: 16mm; }
+        }
         @media (max-width: 560px) { .section { padding: 20px 18px; } .hero { padding: 22px 18px; } }
     </style>
 </head>
@@ -96,6 +132,8 @@
             <span class="signature">By Vendors, S.A.</span>
         </footer>
     </div>
+
+    <div id="print-area" class="print-area"></div>
 
     <div id="invoice-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="invoice-modal-title">
         <div class="modal">
@@ -171,6 +209,10 @@
                         <div><dt>Próximo cobro</dt><dd>${contract.collectionStartedAt ? readableDate(contract.nextChargeDate) : 'Aún no iniciado'}</dd></div>
                         <div><dt>Saldo pendiente</dt><dd>${money(pendingTotal)}</dd></div>
                     </dl>
+                    ${contract.services?.length ? `<p class="services-line">Servicios: ${contract.services.map(service => `<span class="chip">${escapeHtml(service)}</span>`).join('')}</p>` : ''}
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;">
+                        <button type="button" class="btn secondary" id="print-contract">PDF del contrato</button>
+                    </div>
                     <h2>Facturas del contrato</h2>
                     ${invoices.length === 0
                         ? '<p class="empty">Todavía no se han generado facturas para este contrato.</p>'
@@ -193,12 +235,14 @@
             content.querySelectorAll('[data-invoice-id]').forEach(button => {
                 button.addEventListener('click', () => openInvoice(button.dataset.invoiceId));
             });
+            document.getElementById('print-contract')?.addEventListener('click', printContract);
         }
 
         function openInvoice(invoiceId) {
             const invoice = portalData?.invoices.find(item => item.id === invoiceId);
             if (!invoice) return;
             const issuer = portalData.issuer || {};
+            const contract = portalData?.contract || {};
             const { entries, ach } = paymentInstructions();
             const modal = document.getElementById('invoice-modal');
             document.getElementById('invoice-modal-title').textContent = `Factura ${invoice.number || ''}`.trim();
@@ -215,6 +259,7 @@
                     <div><dt>Pagada</dt><dd>${invoice.paidAt ? readableDate(invoice.paidAt) : 'Pendiente'}</dd></div>
                     <div><dt>Emisor</dt><dd>${escapeHtml(issuer.name)}${issuer.ruc ? ` · RUC ${escapeHtml(issuer.ruc)}${issuer.dv ? `-${escapeHtml(issuer.dv)}` : ''}` : ''}</dd></div>
                     <div><dt>Contacto</dt><dd>${escapeHtml(issuer.email || '')}${issuer.phone ? ` · ${escapeHtml(issuer.phone)}` : ''}</dd></div>
+                    <div><dt>Servicios</dt><dd>${(contract.services || []).map(service => `<span class="chip">${escapeHtml(service)}</span>`).join('') || '—'}</dd></div>
                 </dl>
                 <div class="pay-box">
                     <h3>Datos para realizar el pago</h3>
@@ -317,38 +362,91 @@
             }
         }
 
-        function printInvoice(invoice) {
+        function docShell(kind, reference, body) {
+            return `<div class="doc">
+                <header class="doc-head">
+                    <div class="doc-brand"><span class="doc-mark">F</span><div><strong>FacturaPro</strong><small>Portal del cliente · Vendors, S.A.</small></div></div>
+                    <div class="doc-meta"><span class="doc-label">${kind}</span><strong>${escapeHtml(reference)}</strong></div>
+                </header>
+                ${body}
+                <footer class="doc-foot"><span>By Vendors, S.A.</span><span>vendedores.site</span><span>Documento generado desde el portal del cliente.</span></footer>
+            </div>`;
+        }
+
+        function issuerBlock(extra = '') {
             const issuer = portalData?.issuer || {};
-            const { entries, ach } = paymentInstructions();
-            const printable = window.open('', '_blank');
-            if (!printable) return;
-            printable.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${escapeHtml(invoice.number || 'Factura')}</title>
-                <style>
-                    body{font-family:Arial,Helvetica,sans-serif;color:#1e293b;margin:40px;}
-                    h1{font-size:22px;margin:0 0 4px} .muted{color:#64748b;font-size:12px}
-                    .head{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #059669;padding-bottom:16px;margin-bottom:20px}
-                    table{width:100%;border-collapse:collapse;margin-top:18px}
-                    th,td{padding:9px 8px;border-bottom:1px solid #e2e8f0;font-size:13px;text-align:left}
-                    .total{font-size:18px;font-weight:700;text-align:right;margin-top:14px}
-                    .box{border:1px solid #d1fae5;background:#f0fdf9;border-radius:8px;padding:12px;margin-top:20px;font-size:12px}
-                    .box b{color:#047857}
-                </style></head><body>
-                <div class="head">
-                    <div><h1>${escapeHtml(issuer.name)}</h1><div class="muted">${escapeHtml(issuer.email || '')}${issuer.phone ? ` · ${escapeHtml(issuer.phone)}` : ''}</div>${issuer.address ? `<div class="muted">${escapeHtml(issuer.address)}</div>` : ''}</div>
-                    <div style="text-align:right"><div style="font-weight:700;font-size:15px">Factura ${escapeHtml(invoice.number || '')}</div><div class="muted">Emitida: ${readableDate(invoice.date)}</div><div class="muted">Vence: ${readableDate(invoice.dueDate)}</div><div class="muted">Estado: ${escapeHtml(invoice.status)}</div></div>
+            return `<section class="doc-issuer">
+                <div>
+                    <strong>${escapeHtml(issuer.name || 'Vendors, S.A.')}</strong>
+                    ${issuer.address ? `<p>${escapeHtml(issuer.address)}</p>` : ''}
+                    ${issuer.email || issuer.phone ? `<p>${[issuer.email, issuer.phone].filter(Boolean).map(escapeHtml).join(' · ')}</p>` : ''}
                 </div>
-                <div><b>Cliente:</b> ${escapeHtml(portalData?.contract?.clientName || '')}</div>
-                <div class="muted">Contrato: ${escapeHtml(portalData?.contract?.description || '')}</div>
-                <table><thead><tr><th>Concepto</th><th>Período</th><th style="text-align:right">Total</th></tr></thead>
-                    <tbody><tr><td>${escapeHtml(invoice.title)}</td><td>${escapeHtml(invoice.period || '—')}</td><td style="text-align:right">${money(invoice.total)}</td></tr></tbody>
+                <div class="doc-dates">${extra}</div>
+            </section>`;
+        }
+
+        function servicesChips() {
+            return (portalData?.contract?.services || [])
+                .map(service => `<span class="chip">${escapeHtml(service)}</span>`)
+                .join('') || 'No especificados';
+        }
+
+        function paymentBlock() {
+            const { entries, ach } = paymentInstructions();
+            if (!entries.length && !ach) return '';
+            return `<section class="doc-pay"><h3>Datos para realizar el pago</h3>
+                ${entries.map(([method, value]) => `<p><b>${escapeHtml(method)}:</b> ${escapeHtml(value)}</p>`).join('')}
+                ${ach ? `<p><b>ACH:</b> ${escapeHtml(ach)}</p>` : ''}
+            </section>`;
+        }
+
+        function printDocument(htmlContent) {
+            document.getElementById('print-area').innerHTML = htmlContent;
+            window.print();
+        }
+
+        function printInvoice(invoice) {
+            const contract = portalData?.contract || {};
+            printDocument(docShell('FACTURA', invoice.number || '', `
+                ${issuerBlock(`
+                    <p><b>Emitida:</b> ${readableDate(invoice.date)}</p>
+                    <p><b>Vence:</b> ${readableDate(invoice.dueDate)}</p>
+                    <p><b>Estado:</b> ${escapeHtml(invoice.status)}</p>`)}
+                <section class="doc-parties">
+                    <div><small>CLIENTE</small><strong>${escapeHtml(contract.clientName || '')}</strong></div>
+                    <div><small>CONTRATO</small><strong>${escapeHtml(contract.description || '')}</strong></div>
+                </section>
+                <h3>Servicios utilizados</h3>
+                <p style="margin:0">${servicesChips()}</p>
+                <table class="doc-table">
+                    <thead><tr><th>Concepto</th><th>Período</th><th>Estado</th><th>Total</th></tr></thead>
+                    <tbody><tr><td>${escapeHtml(invoice.title)}</td><td>${escapeHtml(invoice.period || '—')}</td><td>${escapeHtml(invoice.status)}</td><td>${money(invoice.total)}</td></tr></tbody>
                 </table>
-                <div class="total">Total: ${money(invoice.total)}</div>
-                ${entries.length || ach ? `<div class="box"><b>Datos para pagar</b><ul>${entries.map(([method, value]) => `<li><b>${escapeHtml(method)}:</b> ${escapeHtml(value)}</li>`).join('')}${ach ? `<li><b>ACH:</b> ${escapeHtml(ach)}</li>` : ''}</ul></div>` : ''}
-                <p class="muted" style="margin-top:30px">Documento generado desde el portal del cliente de FacturaPro · Vendors, S.A. · vendedores.site</p>
-                </body></html>`);
-            printable.document.close();
-            printable.focus();
-            setTimeout(() => printable.print(), 400);
+                <div class="doc-total"><span>Total</span><span>${money(invoice.total)} USD</span></div>
+                ${paymentBlock()}`));
+        }
+
+        function printContract() {
+            const contract = portalData?.contract || {};
+            const invoices = portalData?.invoices || [];
+            const pending = invoices.filter(invoice => invoice.status === 'Pendiente' || invoice.status === 'Vencida');
+            const pendingTotal = pending.reduce((sum, invoice) => sum + (Number(invoice.total) || 0), 0);
+            printDocument(docShell('CONTRATO', contract.description || '', `
+                ${issuerBlock(`
+                    <p><b>Vigencia:</b> ${readableDate(contract.startDate)} – ${contract.endDate ? readableDate(contract.endDate) : 'Indefinida'}</p>
+                    <p><b>Próximo cobro:</b> ${contract.collectionStartedAt ? readableDate(contract.nextChargeDate) : 'Aún no iniciado'}</p>`)}
+                <section class="doc-parties">
+                    <div><small>CLIENTE</small><strong>${escapeHtml(contract.clientName || '')}</strong></div>
+                    <div><small>PLAN</small><strong>${contract.defaultChargeAmount ? `${money(contract.defaultChargeAmount)} cada ${Number(contract.billingIntervalDays) || 30} días` : 'Según factura'}</strong></div>
+                </section>
+                <h3>Servicios incluidos</h3>
+                <p style="margin:0">${servicesChips()}</p>
+                <h3 style="margin-top:16px">Facturas del contrato</h3>
+                ${invoices.length
+                    ? `<table class="doc-table"><thead><tr><th>Factura</th><th>Concepto</th><th>Vence</th><th>Estado</th><th>Total</th></tr></thead><tbody>${invoices.map(invoice => `<tr><td>${escapeHtml(invoice.number || '—')}</td><td>${escapeHtml(invoice.title)}</td><td>${readableDate(invoice.dueDate)}</td><td>${escapeHtml(invoice.status)}</td><td>${money(invoice.total)}</td></tr>`).join('')}</tbody></table>
+                    <div class="doc-total"><span>Saldo pendiente</span><span>${money(pendingTotal)} USD</span></div>`
+                    : '<p style="margin:0;color:#64748b">Todavía no hay facturas generadas.</p>'}
+                ${paymentBlock()}`));
         }
 
         async function load() {
