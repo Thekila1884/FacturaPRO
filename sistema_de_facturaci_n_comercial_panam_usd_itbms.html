@@ -4582,15 +4582,17 @@
                 .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
                 .at(-1);
             const activationDate = contract.collectionStartedAt.slice(0, 10);
-            const baseDate = latestPaidCharge
-                ? (latestPaidCharge.paidAt > latestPaidCharge.dueDate
+            let nextDate;
+            if (latestPaidCharge) {
+                const baseDate = latestPaidCharge.paidAt > latestPaidCharge.dueDate
                     ? latestPaidCharge.paidAt
-                    : latestPaidCharge.dueDate)
-                : activationDate;
-            const nextDate = addContractDays(
-                baseDate,
-                Number(contract.billingIntervalDays || 30)
-            );
+                    : latestPaidCharge.dueDate;
+                nextDate = addContractDays(baseDate, Number(contract.billingIntervalDays || 30));
+            } else if (contract.startDate && contract.startDate >= activationDate) {
+                nextDate = contract.startDate;
+            } else {
+                nextDate = activationDate;
+            }
             return contract.endDate && nextDate > contract.endDate ? '' : nextDate;
         }
 
@@ -5320,7 +5322,7 @@
             if (!contract) return;
             openContractConfirmation(
                 `Empezar a cobrar a ${getContractClientName(contract)}`,
-                `El primer cobro vencerá ${contract.billingIntervalDays || 30} días después de activar el seguimiento. No se generarán facturas.`,
+                `El primer cobro vencerá en la fecha de inicio del contrato (o hoy si ya pasó). La cobranza se activa automáticamente en esa fecha y podrás generar la factura del primer período.`,
                 'Empezar a cobrar',
                 async () => {
                     const result = await apiRequest(

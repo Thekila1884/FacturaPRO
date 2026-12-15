@@ -797,7 +797,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     const contractPath = `/api/contracts/${createdContract.id}`;
     await api(`${contractPath}/collection/start`, { method: 'POST' });
     const activatedContract = (await api('/api/contracts')).contracts[0];
-    const firstDueDate = addDays(today, 5);
+    const firstDueDate = today;
     assert.equal(activatedContract.collectionStartedAt, today);
     assert.equal(activatedContract.nextChargeDate, firstDueDate);
 
@@ -860,7 +860,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     const activatedAnnualContract = (await api(`${annualContractPath}/collection/start`, {
         method: 'POST'
     })).contract;
-    assert.equal(activatedAnnualContract.nextChargeDate, addDays(today, 365));
+    assert.equal(activatedAnnualContract.nextChargeDate, today);
     await api(annualContractPath, { method: 'DELETE' });
 
     const earlyPaymentContract = (await api('/api/contracts', {
@@ -870,7 +870,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     })).contract;
     const earlyPaymentPath = `/api/contracts/${earlyPaymentContract.id}`;
     await api(`${earlyPaymentPath}/collection/start`, { method: 'POST' });
-    const futureDueDate = addDays(today, 5);
+    const futureDueDate = today;
     await api(`${earlyPaymentPath}/charges/${futureDueDate}/payment`, {
         method: 'PUT',
         body: { paidAt: today }
@@ -1148,7 +1148,7 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
         assert.equal(manualInvoiceResult.created, true);
         assert.equal(manualInvoiceResult.emailed, true);
         assert.equal(manualInvoiceResult.invoice.automaticContract.contractId, manualContract.id);
-        assert.equal(manualInvoiceResult.invoice.dueDate, addDays(today, 5));
+        assert.equal(manualInvoiceResult.invoice.dueDate, today);
         assert.equal(manualInvoiceResult.invoice.number, 'C-FAC-0004-SC');
         assert.equal(resendRequests.length, 7);
         const repeatedManualInvoice = await api(`${manualContractPath}/invoices`, {

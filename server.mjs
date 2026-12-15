@@ -1373,10 +1373,16 @@ function getNextChargeDueDate(contract, charges) {
         .filter(charge => charge.paidAt)
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
         .at(-1);
-    const baseDate = lastPaidCharge
-        ? (lastPaidCharge.paidAt > lastPaidCharge.dueDate ? lastPaidCharge.paidAt : lastPaidCharge.dueDate)
-        : activationDate;
-    const nextDueDate = addContractDays(baseDate, billingIntervalDays);
+    const startDate = getContractStartDate(contract);
+    let nextDueDate;
+    if (lastPaidCharge) {
+        const baseDate = lastPaidCharge.paidAt > lastPaidCharge.dueDate ? lastPaidCharge.paidAt : lastPaidCharge.dueDate;
+        nextDueDate = addContractDays(baseDate, billingIntervalDays);
+    } else if (isValidContractPaymentDate(startDate) && startDate >= activationDate) {
+        nextDueDate = startDate;
+    } else {
+        nextDueDate = activationDate;
+    }
     const endDate = getContractEndDate(contract);
     if (endDate && nextDueDate > endDate) return '';
     return nextDueDate;
