@@ -1190,6 +1190,10 @@ async function getContractPortalData(token) {
     if (!share) return null;
     const session = { companyId: share.companyId, system: true };
     const annotations = await getInvoiceAnnotations(session);
+    const signatureRow = await getSettingValue(share.companyId, `contract-signature:${share.contractId}`);
+    const signature = signatureRow
+        ? { name: String(signatureRow.name || ''), signedAt: String(signatureRow.signedAt || '') }
+        : null;
     if (share.kind === 'service') {
         const contract = await getSettingValue(share.companyId, `${serviceContractPrefix}${share.contractId}`);
         if (!contract) return null;
@@ -1229,6 +1233,9 @@ async function getContractPortalData(token) {
                     ? contract.apps
                     : contract.app ? [contract.app] : [],
                 paymentMethods: Array.isArray(contract.paymentMethods) ? contract.paymentMethods : [],
+                clauses: typeof contract.clauses === 'string' ? contract.clauses : '',
+                notes: '',
+                signature,
                 startDate: contract.startDate || '',
                 endDate: contract.endDate || '',
                 billingIntervalDays: contract.billingCycle === 'Anual' ? 365 : 30,
@@ -1255,6 +1262,9 @@ async function getContractPortalData(token) {
             services: [],
             paymentMethod: contract.paymentMethod || '',
             paymentMethods: contract.paymentMethod ? [contract.paymentMethod] : [],
+            clauses: '',
+            notes: typeof contract.notes === 'string' ? contract.notes : '',
+            signature,
             startDate: getContractStartDate(contract),
             endDate: getContractEndDate(contract),
             billingIntervalDays: Number(contract.billingIntervalDays || 30),
@@ -3147,6 +3157,21 @@ async function handleApi(request, response, url) {
         const body = await readJson(request);
         const share = await getContractShareByToken(typeof body.token === 'string' ? body.token : '');
         if (!share) return jsonResponse(response, 404, { error: 'El enlace del contrato no es válido o expiró.' });
+        if (body.action === 'sign') {
+            const signerName = typeof body.signerName === 'string' ? body.signerName.trim() : '';
+            if (signerName.length < 3 || signerName.length > 120) {
+                return jsonResponse(response, 400, { error: 'Escribe tu nombre completo (3 a 120 caracteres).' });
+            }
+            const forwardedSign = typeof request.headers['x-forwarded-for'] === 'string'
+                ? request.headers['x-forwarded-for'].split(',')[0].trim()
+                : '';
+            if (!paymentRateAllowed('portal-sign', forwardedSign || request.socket?.remoteAddress || 'unknown')) {
+                return jsonResponse(response, 429, { error: 'Espera un minuto antes de firmar de nuevo.' });
+            }
+            const signedAt = new Date().toISOString();
+            await saveSettingValue(share.companyId, `contract-signature:${share.contractId}`, { name: signerName, signedAt });
+            return jsonResponse(response, 200, { signed: true, signature: { name: signerName, signedAt } });
+        }
         const invoiceId = typeof body.invoiceId === 'string' ? body.invoiceId.trim() : '';
         if (!/^[A-Za-z0-9_-]{1,128}$/.test(invoiceId)) {
             return jsonResponse(response, 400, { error: 'Factura no válida.' });

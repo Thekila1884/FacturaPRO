@@ -119,6 +119,10 @@
         .doc-pay { margin-top: 16px; border: 1px solid #d1fae5; border-radius: 8px; background: #f0fdf9; padding: 10px 12px; }
         .doc-pay h3, .doc h3 { margin: 0 0 5px; color: #047857; font-size: 10px; letter-spacing: .7px; text-transform: uppercase; }
         .doc-pay p { margin: 2px 0; color: #334155; font-size: 10.5px; }
+        .doc-signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 44px; }
+        .doc-signatures > div { border-top: 1px solid #334155; padding-top: 8px; }
+        .doc-signatures p { margin: 0; font-size: 11px; font-weight: 600; }
+        .doc-signatures small { color: #94a3b8; font-size: 9px; }
         .doc-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 26px; border-top: 1px solid #e2e8f0; padding-top: 10px; color: #94a3b8; font-size: 9px; }
         @media print {
             .wrap, .modal-backdrop { display: none !important; }
@@ -340,8 +344,11 @@
                         <div><dt>Método de pago</dt><dd>${contract.paymentMethod ? escapeHtml(contract.paymentMethod) : 'Ver instrucciones en cada factura'}</dd></div>
                     </dl>
                     ${contract.services?.length ? `<p class="services-line">Servicios: ${contract.services.map(service => `<span class="chip">${escapeHtml(service)}</span>`).join('')}</p>` : ''}
-                    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px;">
+                    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:18px;">
                         <button type="button" class="btn secondary" id="print-contract">PDF del contrato</button>
+                        ${contract.signature
+                            ? `<span class="note-box">✓ Firmado por <b>${escapeHtml(contract.signature.name)}</b> el ${readableDate(String(contract.signature.signedAt).slice(0, 10))}</span>`
+                            : '<button type="button" class="btn primary" id="sign-contract">Firmar contrato</button>'}
                     </div>
                     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;">
                         <h2 style="margin:0">Facturas del contrato</h2>
@@ -377,6 +384,7 @@
                 });
             });
             document.getElementById('print-contract')?.addEventListener('click', printContract);
+            document.getElementById('sign-contract')?.addEventListener('click', signContract);
         }
 
         function openInvoice(invoiceId) {
@@ -592,12 +600,31 @@
                     <div><small>PLAN</small><strong>${contract.defaultChargeAmount ? `${money(contract.defaultChargeAmount)} cada ${Number(contract.billingIntervalDays) || 30} días` : 'Según factura'}</strong></div>
                 </section>
                 ${servicesChips() ? `<h3>Servicios incluidos</h3><p style="margin:0">${servicesChips()}</p>` : ''}
+                ${contract.clauses ? `<h3>Condiciones del contrato</h3><p style="margin:0;white-space:pre-line">${escapeHtml(contract.clauses)}</p>` : ''}
+                ${contract.notes ? `<h3>Notas</h3><p style="margin:0;white-space:pre-line">${escapeHtml(contract.notes)}</p>` : ''}
                 <h3 style="margin-top:16px">Facturas del contrato</h3>
                 ${invoices.length
                     ? `<table class="doc-table"><thead><tr><th>Factura</th><th>Concepto</th><th>Vence</th><th>Estado</th><th>Total</th></tr></thead><tbody>${invoices.map(invoice => `<tr><td>${escapeHtml(invoice.number || '—')}</td><td>${escapeHtml(invoice.title)}</td><td>${readableDate(invoice.dueDate)}</td><td>${escapeHtml(invoice.status)}</td><td>${money(invoice.total)}</td></tr>`).join('')}</tbody></table>
                     <div class="doc-total"><span>Saldo pendiente</span><span>${money(pendingTotal)} USD</span></div>`
                     : '<p style="margin:0;color:#64748b">Todavía no hay facturas generadas.</p>'}
-                ${paymentBlock()}`));
+                ${paymentBlock()}
+                <section class="doc-signatures">
+                    <div><p>Por el emisor: ${escapeHtml(portalData?.issuer?.name || 'Vendors, S.A.')}</p><small>Nombre y firma</small></div>
+                    <div><p>Por el cliente: ${escapeHtml(contract.signature?.name || contract.clientName || '')}</p><small>${contract.signature ? `Firmado el ${readableDate(String(contract.signature.signedAt).slice(0, 10))}` : 'Nombre y firma'}</small></div>
+                </section>`));
+        }
+
+        async function signContract() {
+            const name = window.prompt('Escribe tu nombre completo para aceptar el contrato:');
+            if (name === null) return;
+            try {
+                const result = await postPortalAction({ action: 'sign', signerName: name.trim() });
+                portalData.contract.signature = result.signature;
+                render(portalData);
+                window.alert('Contrato firmado. Gracias.');
+            } catch (error) {
+                window.alert(error.message);
+            }
         }
 
         async function load() {
