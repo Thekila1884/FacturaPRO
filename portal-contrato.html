@@ -271,6 +271,12 @@
         }
 
         let invoiceFilter = 'all';
+        let pendingChartYear = '';
+
+        function setPendingChartYear(year) {
+            pendingChartYear = String(year || '');
+            if (portalData) render(portalData);
+        }
 
         function render(data) {
             portalData = data;
@@ -302,16 +308,31 @@
                         <div class="dashboard-card paid"><span>Pagado</span><strong>${money(sum(paid))}</strong><small>${paid.length} pagada(s)</small></div>
                         <div class="dashboard-card overdue"><span>Vencido</span><strong>${money(sum(overdue))}</strong><small>${overdue.length} vencida(s)</small></div>
                     </div>
-                    <div class="pending-chart">
-                        <h2>Pagos pendientes</h2>
-                        ${pending.length === 0
-                            ? '<p class="empty">No hay pagos pendientes. ¡Estás al día!</p>'
-                            : `<div class="pending-chart-bars">${pending.map(invoice => `
-                                <div class="pending-bar" title="${escapeHtml(invoice.number || '')} · ${money(invoice.total)}">
-                                    <i style="height:${Math.max(5, Math.round(((Number(invoice.total) || 0) / Math.max(...pending.map(item => Number(item.total) || 0), 1)) * 100))}%"></i>
-                                    <span>${escapeHtml(invoice.number || '')}<br>${money(invoice.total)}</span>
-                                </div>`).join('')}</div>`}
-                    </div>
+                    ${(() => {
+                        const byMonth = new Map();
+                        pending.forEach(invoice => {
+                            const key = (invoice.dueDate || invoice.date || '').slice(0, 7);
+                            if (/^\d{4}-\d{2}$/.test(key)) byMonth.set(key, (byMonth.get(key) || 0) + (Number(invoice.total) || 0));
+                        });
+                        const months = [...byMonth.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+                        const years = [...new Set(months.map(([month]) => month.slice(0, 4)))];
+                        const activeYear = years.includes(pendingChartYear) ? pendingChartYear : (years.at(-1) || '');
+                        const visibleMonths = months.filter(([month]) => month.startsWith(activeYear));
+                        const maxMonth = Math.max(...visibleMonths.map(([, total]) => total), 1);
+                        return `<div class="pending-chart">
+                            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px">
+                                <h2>Pagos pendientes por mes</h2>
+                                ${years.length > 1 ? `<select class="filter-chip" onchange="setPendingChartYear(this.value)" aria-label="Filtrar gráfico por año">${years.map(year => `<option value="${year}" ${activeYear === year ? 'selected' : ''}>${year}</option>`).join('')}</select>` : ''}
+                            </div>
+                            ${pending.length === 0
+                                ? '<p class="empty">No hay pagos pendientes. ¡Estás al día!</p>'
+                                : `<div class="pending-chart-bars">${visibleMonths.map(([month, total]) => `
+                                    <div class="pending-bar" title="${month} · ${money(total)}">
+                                        <i style="height:${Math.max(5, Math.round((total / maxMonth) * 100))}%"></i>
+                                        <span>${month.slice(5)}/${month.slice(2, 4)}<br>${money(total)}</span>
+                                    </div>`).join('')}</div>`}
+                        </div>`;
+                    })()}
                     <dl class="meta">
                         <div><dt>Plan</dt><dd>${contract.defaultChargeAmount ? `${money(contract.defaultChargeAmount)} · cada ${Number(contract.billingIntervalDays) || 30} días` : 'Según factura'}</dd></div>
                         <div><dt>Vigencia</dt><dd>${readableDate(contract.startDate)} – ${contract.endDate ? readableDate(contract.endDate) : 'Indefinida'}</dd></div>
