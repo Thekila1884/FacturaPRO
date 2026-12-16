@@ -2530,6 +2530,13 @@
             return new Date(now.getTime() - offset).toISOString().split('T')[0];
         }
 
+        function getDefaultDueDateISO() {
+            const date = new Date();
+            date.setMonth(date.getMonth() + 2);
+            const offset = date.getTimezoneOffset() * 60000;
+            return new Date(date.getTime() - offset).toISOString().split('T')[0];
+        }
+
         function getFutureDateISO(days) {
             const future = new Date();
             future.setDate(future.getDate() + days);
@@ -2962,7 +2969,7 @@
             document.getElementById('inv-number').value = getNextInvoiceNumber();
             document.getElementById('inv-status').value = 'Pendiente';
             document.getElementById('inv-date').value = getTodayISO();
-            document.getElementById('inv-due-date').value = getFutureDateISO(15);
+            document.getElementById('inv-due-date').value = getDefaultDueDateISO();
             document.getElementById('inv-payment-terms').value = 'Contado';
             document.getElementById('inv-void-reason').value = '';
 
@@ -3093,7 +3100,7 @@
                 document.getElementById('inv-number').value = getNextInvoiceNumber();
                 document.getElementById('inv-status').value = 'Pendiente';
                 document.getElementById('inv-date').value = getTodayISO();
-                document.getElementById('inv-due-date').value = getFutureDateISO(15);
+                document.getElementById('inv-due-date').value = getDefaultDueDateISO();
             } else {
                 currentEditingId = inv.id;
                 document.getElementById('editing-banner').classList.remove('hidden');
@@ -6167,7 +6174,7 @@
             }
             const amount = prompt('Monto de la factura:', String(contract.amount));
             if (amount === null) return;
-            const defaultDue = new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10);
+            const defaultDue = getDefaultDueDateISO();
             const dueDate = prompt('Fecha de vencimiento (AAAA-MM-DD):', defaultDue);
             if (dueDate === null) return;
             try {
