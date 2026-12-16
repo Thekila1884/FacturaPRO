@@ -412,11 +412,11 @@
                 </dl>
                 <div class="pay-box">
                     <h3>Datos para realizar el pago</h3>
-                    ${contract.paymentMethod ? `<p style="margin:6px 0 0;font-size:12px;color:#334155;"><b>Método:</b> ${escapeHtml(contract.paymentMethod)}</p>` : ''}
+                    ${contract.paymentMethod ? `<p style="margin:6px 0 0;font-size:12px;color:#d1fae5;"><b>Método:</b> ${escapeHtml(contract.paymentMethod)}</p>` : ''}
                     ${lines.length
                         ? `<ul>${lines.map(line => `<li><b>${escapeHtml(line.label)}:</b> ${escapeHtml(line.value)}</li>`).join('')}</ul>`
                         : `<p style="margin:6px 0 0;font-size:12px;color:#d1fae5;">Aún no hay datos de pago configurados. El administrador puede agregarlos en FacturaPro → Métodos de pago; mientras tanto escribe a ${escapeHtml(issuer.email || 'soporte@vendedores.site')}.</p>`}
-                    ${issuer.address ? `<p style="margin:8px 0 0;font-size:11px;color:#64748b;">${escapeHtml(issuer.address)}</p>` : ''}
+                    ${issuer.address ? `<p style="margin:8px 0 0;font-size:11px;color:#94a3b8;">${escapeHtml(issuer.address)}</p>` : ''}
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
                     <button type="button" class="btn primary" id="print-invoice">Descargar PDF / Imprimir</button>
