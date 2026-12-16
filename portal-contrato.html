@@ -142,6 +142,53 @@
             .detail-grid { grid-template-columns: 1fr; }
             .filter-row { width: 100%; }
         }
+        /* Tema oscuro */
+        :root { color: #e2e8f0; background: #070b14; }
+        body { background: radial-gradient(ellipse at 50% -10%, #0d2a22 0, #070b14 55%); }
+        .brand { color: #f8fafc; }
+        .brand-mark { background: #047857; }
+        .brand small { color: #94a3b8; }
+        .top-link { color: #34d399; }
+        .card { border-color: #1f2b3d; background: #0b1220; box-shadow: 0 22px 60px #00000055; }
+        .section { color: #e2e8f0; }
+        h2 { color: #f8fafc; }
+        .meta div { border-color: #1f2b3d; background: #0f172a; }
+        .meta dt { color: #94a3b8; }
+        .meta dd { color: #e2e8f0; }
+        .dashboard-card { border-color: #1f2b3d; background: #0f172a; }
+        .dashboard-card span { color: #94a3b8; }
+        .dashboard-card strong { color: #f8fafc; }
+        .dashboard-card small { color: #94a3b8; }
+        .dashboard-card.pending strong { color: #fbbf24; }
+        .dashboard-card.paid strong { color: #34d399; }
+        .dashboard-card.overdue strong { color: #f87171; }
+        .table-wrap { border-color: #1f2b3d; }
+        th { background: #0f172a; color: #94a3b8; }
+        td { border-top-color: #1f2b3d; color: #cbd5e1; }
+        td strong { color: #f8fafc; }
+        .status.green { background: #17352b; color: #8fe3bd; }
+        .status.amber { background: #3a2f1a; color: #f3cf8a; }
+        .status.red { background: #3a1f1e; color: #ffb4ae; }
+        .status.slate { background: #1e293b; color: #cbd5e1; }
+        .empty { border-color: #1f2b3d; color: #94a3b8; }
+        .filter-chip { border-color: #1f2b3d; background: #0f172a; color: #cbd5e1; }
+        .filter-chip.active { border-color: #047857; background: #047857; color: #fff; }
+        .chip { background: #0d2a22; color: #6ee7b7; }
+        .services-line { color: #94a3b8; }
+        .btn.secondary { border-color: #334155; background: #0f172a; color: #cbd5e1; }
+        .btn.primary { background: #047857; }
+        .footer { color: #64748b; }
+        .footer a { color: #34d399; }
+        .signature { color: #94a3b8; }
+        .loading h1, .error h1 { color: #f8fafc; }
+        .error p { color: #94a3b8; }
+        .note-box { background: #0f172a; color: #cbd5e1; }
+        .pending-chart { display: grid; gap: 10px; margin: 0 0 22px; }
+        .pending-chart h2 { font-size: 15px; }
+        .pending-chart-bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding: 10px 4px 0; border-bottom: 1px solid #1f2b3d; }
+        .pending-bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; min-width: 0; }
+        .pending-bar i { display: block; width: 100%; max-width: 54px; min-height: 5px; border-radius: 5px 5px 0 0; background: linear-gradient(180deg, #34d399, #047857); }
+        .pending-bar span { color: #94a3b8; font-size: 9px; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
     </style>
 </head>
 <body>
@@ -254,6 +301,16 @@
                         <div class="dashboard-card pending"><span>Pendiente</span><strong>${money(sum(pending))}</strong><small>${pending.length} por pagar</small></div>
                         <div class="dashboard-card paid"><span>Pagado</span><strong>${money(sum(paid))}</strong><small>${paid.length} pagada(s)</small></div>
                         <div class="dashboard-card overdue"><span>Vencido</span><strong>${money(sum(overdue))}</strong><small>${overdue.length} vencida(s)</small></div>
+                    </div>
+                    <div class="pending-chart">
+                        <h2>Pagos pendientes</h2>
+                        ${pending.length === 0
+                            ? '<p class="empty">No hay pagos pendientes. ¡Estás al día!</p>'
+                            : `<div class="pending-chart-bars">${pending.map(invoice => `
+                                <div class="pending-bar" title="${escapeHtml(invoice.number || '')} · ${money(invoice.total)}">
+                                    <i style="height:${Math.max(5, Math.round(((Number(invoice.total) || 0) / Math.max(...pending.map(item => Number(item.total) || 0), 1)) * 100))}%"></i>
+                                    <span>${escapeHtml(invoice.number || '')}<br>${money(invoice.total)}</span>
+                                </div>`).join('')}</div>`}
                     </div>
                     <dl class="meta">
                         <div><dt>Plan</dt><dd>${contract.defaultChargeAmount ? `${money(contract.defaultChargeAmount)} · cada ${Number(contract.billingIntervalDays) || 30} días` : 'Según factura'}</dd></div>
