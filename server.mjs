@@ -4088,6 +4088,36 @@ async function handleApi(request, response, url) {
             return jsonResponse(response, 200, { invoice });
         }
     }
+    const invoiceEmailRoute = path.match(/^\/api\/invoices\/([^/]+)\/email$/);
+    if (method === 'POST' && invoiceEmailRoute) {
+        const id = decodeURIComponent(invoiceEmailRoute[1]);
+        const existing = await getInvoice(session, id);
+        if (!existing) return jsonResponse(response, 404, { error: 'No se encontró la factura.' });
+        if (existing.status === 'Anulada') {
+            return jsonResponse(response, 409, { error: 'No se puede enviar una factura anulada.' });
+        }
+        const recipient = existing.client?.email || '';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+            return jsonResponse(response, 400, { error: 'El cliente no tiene un correo electrónico válido.' });
+        }
+        try {
+            await sendInvoiceEmail(existing, await getIssuer(session));
+        } catch (error) {
+            return jsonResponse(response, error.status || 502, { error: error.message });
+        }
+        if (existing.automaticContract) {
+            const now = new Date().toISOString();
+            const updated = {
+                ...existing,
+                automaticContract: {
+                    ...existing.automaticContract,
+                    email: { ...existing.automaticContract.email, status: 'sent', sentAt: now, lastAttemptAt: now }
+                }
+            };
+            await saveInvoice(session, auditInvoiceChange(existing, updated, session, 'Reenvío manual al cliente'));
+        }
+        return jsonResponse(response, 200, { sent: true, to: recipient });
+    }
     return jsonResponse(response, 404, { error: 'Ruta no encontrada.' });
 }
 
