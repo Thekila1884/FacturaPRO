@@ -463,14 +463,19 @@
         .register-overlay {
             position: fixed;
             inset: 0;
-            z-index: 45;
+            z-index: 60;
             overflow-y: auto;
+            max-width: none;
+            border: 0;
             border-radius: 0;
             background: #0b1220;
-            padding: 24px;
+            padding: 24px max(24px, calc((100% - 960px) / 2));
         }
         @media (min-width: 1024px) {
             .register-overlay { left: 16rem; }
+        }
+        @media (max-width: 640px) {
+            .register-overlay { padding: 16px; }
         }
         .skip-link {
             position: absolute;
