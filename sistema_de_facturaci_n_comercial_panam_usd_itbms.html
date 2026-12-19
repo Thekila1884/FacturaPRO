@@ -1068,7 +1068,7 @@
             </section>
         </section>
 
-        <div class="flex justify-end">
+        <div id="client-new-button" class="flex justify-end">
                     <button type="button" onclick="toggleClientForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nuevo cliente</button>
                 </div>
                 <section id="client-form-card" id="clients-view" class="hidden hidden space-y-6">
@@ -6467,7 +6467,7 @@
             if (!view || !form || view.dataset.registerMode === 'true') return;
             const hiddenByUs = [];
             [...view.children].forEach(child => {
-                if (child === form) return;
+                if (child === form || child.contains(form)) return;
                 if (!child.classList.contains('hidden')) {
                     child.classList.add('hidden');
                     hiddenByUs.push(child);
@@ -6556,6 +6556,10 @@
                 team: document.getElementById('tab-btn-team'),
                 improvements: document.getElementById('tab-btn-improvements')
             };
+            exitRegistrationMode('clients-view', 'client-form-card');
+            exitRegistrationMode('contracts-view', 'contract-form');
+            const clientNewButton = document.getElementById('client-new-button');
+            if (clientNewButton) clientNewButton.classList.toggle('hidden', tabName !== 'clients');
             const activeClasses = 'flex w-full items-center gap-3 rounded-lg bg-emerald-700 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors';
             const inactiveClasses = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white';
 
