@@ -6560,6 +6560,7 @@
             const inactiveClasses = 'flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white';
 
             Object.entries(views).forEach(([name, view]) => {
+                if (!view || !buttons[name]) return;
                 view.classList.toggle('hidden', name !== tabName);
                 buttons[name].className = name === tabName ? activeClasses : inactiveClasses;
                 if (name === 'team') buttons[name].classList.toggle('hidden', !['owner', 'admin'].includes(currentCompany?.role));
