@@ -46,7 +46,9 @@ test('plans module shows the three monthly plans and is reachable from navigatio
             hidden: false,
             toggle(className, force) {
                 if (className === 'hidden') this.hidden = force;
-            }
+            },
+            add() {},
+            remove() {}
         },
         className: ''
     });
