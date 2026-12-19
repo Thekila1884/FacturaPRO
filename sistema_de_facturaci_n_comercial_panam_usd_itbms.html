@@ -6589,6 +6589,10 @@
             } else if (tabName === 'history') {
                 renderHistoryTable();
             } else if (tabName === 'clients') {
+                const clientsView = document.getElementById('clients-view');
+                [...clientsView.children].forEach(child => {
+                    if (child.id !== 'client-form-card') child.classList.remove('hidden');
+                });
                 renderClientCatalog();
             } else if (tabName === 'reports') {
                 renderReports();
