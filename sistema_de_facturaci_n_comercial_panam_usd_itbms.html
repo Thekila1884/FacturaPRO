@@ -460,6 +460,18 @@
             #main-workspace button, #app-sidebar button { min-width: 36px; min-height: 36px; }
             #app-sidebar a { padding-top: 9px; padding-bottom: 9px; }
         }
+        .register-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 45;
+            overflow-y: auto;
+            border-radius: 0;
+            background: #0b1220;
+            padding: 24px;
+        }
+        @media (min-width: 1024px) {
+            .register-overlay { left: 16rem; }
+        }
         .skip-link {
             position: absolute;
             left: -9999px;
@@ -6492,8 +6504,8 @@
             const card = document.getElementById('client-form-card');
             if (!card) return;
             const show = typeof force === 'boolean' ? force : card.classList.contains('hidden');
-            if (show) enterRegistrationMode('clients-view', 'client-form-card');
-            else exitRegistrationMode('clients-view', 'client-form-card');
+            card.classList.toggle('hidden', !show);
+            card.classList.toggle('register-overlay', show);
             if (show) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
@@ -6501,8 +6513,8 @@
             const form = document.getElementById('contract-form');
             if (!form) return;
             const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
-            if (show) enterRegistrationMode('contracts-view', 'contract-form');
-            else exitRegistrationMode('contracts-view', 'contract-form');
+            form.classList.toggle('hidden', !show);
+            form.classList.toggle('register-overlay', show);
             if (show) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
