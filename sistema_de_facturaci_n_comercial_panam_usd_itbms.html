@@ -6568,8 +6568,12 @@
                 team: document.getElementById('tab-btn-team'),
                 improvements: document.getElementById('tab-btn-improvements')
             };
-            exitRegistrationMode('clients-view', 'client-catalog-form');
-            exitRegistrationMode('contracts-view', 'contract-form');
+            ['client-catalog-form', 'contract-form'].forEach(id => {
+                const form = document.getElementById(id);
+                if (!form) return;
+                form.classList.add('hidden');
+                form.classList.remove('register-overlay');
+            });
             const clientNewButton = document.getElementById('client-new-button');
             if (clientNewButton) clientNewButton.classList.toggle('hidden', tabName !== 'clients');
             const activeClasses = 'flex w-full items-center gap-3 rounded-lg bg-emerald-700 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors';
