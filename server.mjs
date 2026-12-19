@@ -3356,7 +3356,7 @@ async function handleApi(request, response, url) {
         }
         const members = await supabaseRequest(
             'facturapro_memberships',
-            `select=email,role,created_at&empresa_id=eq.${encodeURIComponent(session.companyId)}&order=created_at.asc`,
+            `select=user_id,email,role,created_at&empresa_id=eq.${encodeURIComponent(session.companyId)}&order=created_at.asc`,
             { accessToken: session.accessToken }
         );
         return jsonResponse(response, 200, { members });
@@ -3392,6 +3392,48 @@ async function handleApi(request, response, url) {
         if (!invitedUser?.id) throw new Error('Supabase Auth no devolvió el identificador del usuario invitado.');
         await addCompanyMembership(invitedUser.id, session.companyId, email, 'member');
         return jsonResponse(response, 201, { invitation: { email, role: 'member' } });
+    }
+    if (method === 'POST' && path === '/api/team/invitations/resend') {
+        if (!['owner', 'admin'].includes(session.role)) {
+            return jsonResponse(response, 403, { error: 'Solo el propietario o un administrador puede reenviar invitaciones.' });
+        }
+        const body = await readJson(request);
+        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+            return jsonResponse(response, 400, { error: 'Ingresa un correo electrónico válido.' });
+        }
+        try {
+            await inviteSupabaseAuthUser(email, getRequestOrigin(request));
+        } catch (error) {
+            if (/already registered|already been registered|email exists/i.test(error.message)) {
+                return jsonResponse(response, 409, { error: 'Ese correo ya tiene cuenta: que inicie sesión o restablezca su contraseña.' });
+            }
+            return jsonResponse(response, error.status || 502, { error: error.message });
+        }
+        return jsonResponse(response, 200, { resent: true, email });
+    }
+    const teamMemberRoute = path.match(/^\/api\/team\/members\/([^/]+)$/);
+    if (method === 'DELETE' && teamMemberRoute) {
+        if (!['owner', 'admin'].includes(session.role)) {
+            return jsonResponse(response, 403, { error: 'Solo el propietario o un administrador puede eliminar miembros.' });
+        }
+        const userId = decodeURIComponent(teamMemberRoute[1]);
+        if (userId === session.userId) {
+            return jsonResponse(response, 409, { error: 'No puedes eliminarte a ti mismo del equipo.' });
+        }
+        const rows = await supabaseRequest(
+            'facturapro_memberships',
+            `select=user_id,role&empresa_id=eq.${encodeURIComponent(session.companyId)}&user_id=eq.${encodeURIComponent(userId)}&limit=1`,
+            { accessToken: session.accessToken }
+        );
+        if (!rows.length) return jsonResponse(response, 404, { error: 'No se encontró el miembro.' });
+        if (rows[0].role === 'owner') return jsonResponse(response, 409, { error: 'No se puede eliminar al propietario de la empresa.' });
+        await supabaseRequest(
+            'facturapro_memberships',
+            `empresa_id=eq.${encodeURIComponent(session.companyId)}&user_id=eq.${encodeURIComponent(userId)}`,
+            { method: 'DELETE', prefer: 'return=minimal', accessToken: session.accessToken }
+        );
+        return jsonResponse(response, 200, { deleted: true });
     }
     if (method === 'GET' && path === '/api/platform/payments') {
         requirePlatformAdmin(session);

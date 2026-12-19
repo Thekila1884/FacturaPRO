@@ -6532,25 +6532,78 @@
             tbody.replaceChildren();
             try {
                 const { members } = await apiRequest('/api/team/members');
+                const planLimit = currentCompany?.plan === 'basic' ? 3 : currentCompany?.plan === 'professional' ? 10 : Infinity;
+                const planLabel = currentCompany?.plan === 'basic' ? 'Básico' : currentCompany?.plan === 'professional' ? 'Profesional' : 'Empresarial';
+                document.getElementById('team-plan-summary').textContent =
+                    `Plan ${planLabel} · ${members.length} de ${Number.isFinite(planLimit) ? planLimit : '∞'} usuarios`;
                 for (const member of members) {
                     const row = document.createElement('tr');
                     const emailCell = document.createElement('td');
                     const roleCell = document.createElement('td');
                     const dateCell = document.createElement('td');
+                    const actionsCell = document.createElement('td');
                     emailCell.className = 'px-5 py-3 font-medium text-slate-800';
                     roleCell.className = 'px-5 py-3 text-slate-600';
                     dateCell.className = 'px-5 py-3 whitespace-nowrap text-slate-500';
+                    actionsCell.className = 'px-5 py-3 text-right';
                     emailCell.textContent = member.email;
                     roleCell.textContent = member.role === 'owner' ? 'Propietario'
                         : member.role === 'admin' ? 'Administrador' : 'Miembro';
                     dateCell.textContent = formatDateReadable(String(member.created_at || '').slice(0, 10));
-                    row.append(emailCell, roleCell, dateCell);
+                    const actions = document.createElement('div');
+                    actions.className = 'inline-flex items-center gap-1.5';
+                    const resendButton = document.createElement('button');
+                    resendButton.type = 'button';
+                    resendButton.className = 'rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100';
+                    resendButton.textContent = 'Reenviar';
+                    resendButton.addEventListener('click', () => resendTeamInvitation(member.email, resendButton));
+                    actions.appendChild(resendButton);
+                    if (member.role !== 'owner') {
+                        const removeButton = document.createElement('button');
+                        removeButton.type = 'button';
+                        removeButton.className = 'rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50';
+                        removeButton.textContent = 'Eliminar';
+                        removeButton.addEventListener('click', () => removeTeamMember(member.user_id, member.email));
+                        actions.appendChild(removeButton);
+                    }
+                    actionsCell.appendChild(actions);
+                    row.append(emailCell, roleCell, dateCell, actionsCell);
                     tbody.appendChild(row);
                 }
                 empty.classList.toggle('hidden', members.length > 0);
             } catch (error) {
                 empty.classList.remove('hidden');
                 empty.textContent = error.message;
+            }
+        }
+
+        async function resendTeamInvitation(email, button) {
+            button.disabled = true;
+            try {
+                await apiRequest('/api/team/invitations/resend', {
+                    method: 'POST',
+                    body: JSON.stringify({ email })
+                });
+                showToast(`Invitación reenviada a ${email}.`, 'success');
+            } catch (error) {
+                showToast(error.message, 'error');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        async function removeTeamMember(userId, email) {
+            if (!userId) {
+                showToast('No se pudo identificar al miembro.', 'error');
+                return;
+            }
+            if (!confirm(`¿Eliminar a ${email} del equipo?`)) return;
+            try {
+                await apiRequest(`/api/team/members/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+                showToast('Miembro eliminado.', 'success');
+                await renderTeamMembers();
+            } catch (error) {
+                showToast(error.message, 'error');
             }
         }
 
