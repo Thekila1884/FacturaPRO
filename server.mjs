@@ -861,13 +861,15 @@ async function deleteSupabaseAuthUser(userId) {
     });
 }
 
-async function inviteSupabaseAuthUser(email) {
-    if (!supabaseAuthRedirectUrl) {
+async function inviteSupabaseAuthUser(email, fallbackOrigin = '') {
+    const redirectTarget = supabaseAuthRedirectUrl
+        || (fallbackOrigin ? `${String(fallbackOrigin).replace(/\/+$/, '')}/` : '');
+    if (!redirectTarget) {
         const error = new Error('Configura SUPABASE_AUTH_REDIRECT_URL con la URL permitida de la aplicación para enviar invitaciones.');
         error.status = 503;
         throw error;
     }
-    const redirectUrl = new URL(supabaseAuthRedirectUrl);
+    const redirectUrl = new URL(redirectTarget);
     if (redirectUrl.protocol !== 'https:' &&
         !['localhost', '127.0.0.1', '::1'].includes(redirectUrl.hostname)) {
         throw new Error('SUPABASE_AUTH_REDIRECT_URL debe usar HTTPS.');
@@ -3377,7 +3379,15 @@ async function handleApi(request, response, url) {
         if (memberships.length >= userLimit) {
             return jsonResponse(response, 409, { error: 'El plan de esta empresa alcanzó su límite de usuarios.' });
         }
-        const inviteResult = await inviteSupabaseAuthUser(email);
+        let inviteResult;
+        try {
+            inviteResult = await inviteSupabaseAuthUser(email, getRequestOrigin(request));
+        } catch (error) {
+            if (/already registered|already been registered|email exists/i.test(error.message)) {
+                return jsonResponse(response, 409, { error: 'Ese correo ya tiene una cuenta. Pídele que inicie sesión o invítalo desde su empresa actual.' });
+            }
+            return jsonResponse(response, error.status || 502, { error: error.message });
+        }
         const invitedUser = inviteResult.user || inviteResult;
         if (!invitedUser?.id) throw new Error('Supabase Auth no devolvió el identificador del usuario invitado.');
         await addCompanyMembership(invitedUser.id, session.companyId, email, 'member');
