@@ -1108,7 +1108,7 @@
                 </div>
                 <div class="mt-4 flex flex-wrap gap-2">
                     <button id="client-form-submit" type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">Guardar cliente</button>
-                    <button id="client-form-cancel" type="button" onclick="resetCatalogClientForm()" class="hidden rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                    <button id="client-form-cancel" type="button" onclick="resetCatalogClientForm()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
                 </div>
             </form>
 
@@ -1560,7 +1560,7 @@
                 <p id="contract-client-help" class="mt-3 hidden text-xs text-amber-700">Agrega primero un cliente en el catálogo para crear un contrato.</p>
                 <div class="mt-4 flex flex-wrap gap-2">
                     <button id="contract-form-submit" type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-emerald-800">Guardar contrato</button>
-                    <button id="contract-form-cancel" type="button" onclick="resetContractForm()" class="hidden rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar edición</button>
+                    <button id="contract-form-cancel" type="button" onclick="resetContractForm()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
                 </div>
             </form>
 
@@ -3263,6 +3263,7 @@
         }
 
         function resetCatalogClientForm() {
+            exitRegistrationMode('clients-view', 'client-form-card');
             currentEditingClientId = null;
             document.getElementById('client-catalog-form').reset();
             document.getElementById('catalog-client-id').value = '';
@@ -4735,6 +4736,7 @@
         }
 
         function resetContractForm() {
+            exitRegistrationMode('contracts-view', 'contract-form');
             currentEditingContractId = null;
             document.getElementById('contract-form').reset();
             document.getElementById('contract-id').value = '';
@@ -6459,11 +6461,39 @@
             if (tabName) switchTab(tabName, { fromHash: true });
         });
 
+        function enterRegistrationMode(viewId, formId) {
+            const view = document.getElementById(viewId);
+            const form = document.getElementById(formId);
+            if (!view || !form || view.dataset.registerMode === 'true') return;
+            const hiddenByUs = [];
+            [...view.children].forEach(child => {
+                if (child === form) return;
+                if (!child.classList.contains('hidden')) {
+                    child.classList.add('hidden');
+                    hiddenByUs.push(child);
+                }
+            });
+            view.dataset.registerMode = 'true';
+            view._hiddenByRegister = hiddenByUs;
+            form.classList.remove('hidden');
+        }
+
+        function exitRegistrationMode(viewId, formId) {
+            const view = document.getElementById(viewId);
+            const form = document.getElementById(formId);
+            if (!view || view.dataset.registerMode !== 'true') return;
+            (view._hiddenByRegister || []).forEach(child => child.classList.remove('hidden'));
+            view._hiddenByRegister = [];
+            view.dataset.registerMode = 'false';
+            if (form) form.classList.add('hidden');
+        }
+
         function toggleClientForm(force) {
             const card = document.getElementById('client-form-card');
             if (!card) return;
             const show = typeof force === 'boolean' ? force : card.classList.contains('hidden');
-            card.classList.toggle('hidden', !show);
+            if (show) enterRegistrationMode('clients-view', 'client-form-card');
+            else exitRegistrationMode('clients-view', 'client-form-card');
             if (show) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
@@ -6471,7 +6501,8 @@
             const form = document.getElementById('contract-form');
             if (!form) return;
             const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
-            form.classList.toggle('hidden', !show);
+            if (show) enterRegistrationMode('contracts-view', 'contract-form');
+            else exitRegistrationMode('contracts-view', 'contract-form');
             if (show) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
