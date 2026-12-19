@@ -1083,13 +1083,13 @@
         <div id="client-new-button" class="flex justify-end">
                     <button type="button" onclick="toggleClientForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nuevo cliente</button>
                 </div>
-                <section id="client-form-card" id="clients-view" class="hidden hidden space-y-6">
+                <section id="clients-view" class="hidden space-y-6">
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Catálogo de clientes</h1>
                 <p class="mt-2 text-sm text-slate-500">Guarda los datos una vez y selecciónalos al preparar futuras facturas.</p>
             </div>
 
-            <form id="client-catalog-form" onsubmit="saveCatalogClient(event)" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <form id="client-catalog-form" onsubmit="saveCatalogClient(event)" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <input type="hidden" id="catalog-client-id">
                 <h2 id="client-form-title" class="mb-4 text-base font-bold text-slate-900">Agregar cliente</h2>
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -3275,7 +3275,7 @@
         }
 
         function resetCatalogClientForm() {
-            exitRegistrationMode('clients-view', 'client-form-card');
+            exitRegistrationMode('clients-view', 'client-catalog-form');
             currentEditingClientId = null;
             document.getElementById('client-catalog-form').reset();
             document.getElementById('catalog-client-id').value = '';
@@ -6501,7 +6501,7 @@
         }
 
         function toggleClientForm(force) {
-            const card = document.getElementById('client-form-card');
+            const card = document.getElementById('client-catalog-form');
             if (!card) return;
             const show = typeof force === 'boolean' ? force : card.classList.contains('hidden');
             card.classList.toggle('hidden', !show);
@@ -6568,7 +6568,7 @@
                 team: document.getElementById('tab-btn-team'),
                 improvements: document.getElementById('tab-btn-improvements')
             };
-            exitRegistrationMode('clients-view', 'client-form-card');
+            exitRegistrationMode('clients-view', 'client-catalog-form');
             exitRegistrationMode('contracts-view', 'contract-form');
             const clientNewButton = document.getElementById('client-new-button');
             if (clientNewButton) clientNewButton.classList.toggle('hidden', tabName !== 'clients');
@@ -6591,7 +6591,7 @@
             } else if (tabName === 'clients') {
                 const clientsView = document.getElementById('clients-view');
                 [...clientsView.children].forEach(child => {
-                    if (child.id !== 'client-form-card') child.classList.remove('hidden');
+                    if (child.id !== 'client-catalog-form') child.classList.remove('hidden');
                 });
                 renderClientCatalog();
             } else if (tabName === 'reports') {
