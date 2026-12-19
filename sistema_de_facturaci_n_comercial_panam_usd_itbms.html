@@ -2518,7 +2518,7 @@
             updatePreview();
             renderHistoryTable();
             lucide.createIcons();
-            switchTab('home');
+            switchTab(tabFromHash() || 'home');
         }
 
         // =========================================================================
@@ -6429,7 +6429,29 @@
             document.getElementById('payments-permissions-note')?.classList.toggle('hidden', canEdit);
         }
 
-        async function switchTab(tabName) {
+        const VIEW_ROUTES = { home: '/inicio', editor: '/facturas', history: '/historial', clients: '/clientes', reports: '/reportes', receivables: '/por-cobrar', payments: '/metodos-de-pago', billing: '/cobros', contracts: '/contratos', plans: '/planes', team: '/equipo', improvements: '/mejoras' };
+
+        function tabFromHash() {
+            const hash = typeof window !== 'undefined' && window.location ? window.location.hash : '';
+            const path = hash.replace(/^#\/?/, '').replace(/\/+$/, '');
+            return Object.entries(VIEW_ROUTES).find(([, route]) => route.replace(/^\//, '') === path)?.[0] || '';
+        }
+
+        function syncHash(tabName) {
+            if (typeof history === 'undefined' || typeof history.replaceState !== 'function') return;
+            const target = `#${VIEW_ROUTES[tabName] || '/inicio'}`;
+            if (window.location.hash === target) return;
+            history.replaceState(null, '', target);
+        }
+
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('hashchange', () => {
+            const workspace = document.getElementById('main-workspace');
+            if (!workspace || workspace.classList.contains('hidden')) return;
+            const tabName = tabFromHash();
+            if (tabName) switchTab(tabName, { fromHash: true });
+        });
+
+        async function switchTab(tabName, options = {}) {
             const generation = ++tabSwitchGeneration;
             try {
                 const status = await apiRequest('/api/auth/status');
@@ -6522,6 +6544,7 @@
             };
             const mobileTitle = document.getElementById('mobile-view-title');
             if (mobileTitle) mobileTitle.textContent = viewTitles[tabName] || 'FacturaPro';
+            if (!options.fromHash) syncHash(tabName);
             toggleAppSidebar(false);
             lucide.createIcons();
         }
