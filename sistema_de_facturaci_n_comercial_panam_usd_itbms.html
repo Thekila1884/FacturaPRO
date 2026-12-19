@@ -1068,7 +1068,10 @@
             </section>
         </section>
 
-        <section id="clients-view" class="hidden space-y-6">
+        <div class="flex justify-end">
+                    <button type="button" onclick="toggleClientForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nuevo cliente</button>
+                </div>
+                <section id="client-form-card" id="clients-view" class="hidden hidden space-y-6">
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
                 <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Catálogo de clientes</h1>
                 <p class="mt-2 text-sm text-slate-500">Guarda los datos una vez y selecciónalos al preparar futuras facturas.</p>
@@ -1464,7 +1467,10 @@
                 <p id="contract-payments-empty" class="hidden p-8 text-center text-sm text-slate-500">No hay cobros activos para este período. Registra un contrato y selecciona «Empezar a cobrar».</p>
             </section>
 
-            <form id="contract-form" onsubmit="saveContractForm(event)" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex justify-end">
+                    <button type="button" onclick="toggleContractForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nuevo contrato</button>
+                </div>
+                <form id="contract-form" onsubmit="saveContractForm(event)" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <input type="hidden" id="contract-id">
                 <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -4745,6 +4751,7 @@
             document.getElementById('contract-itbms').checked = true;
             updateContractAutomationControls();
             renderContractClientSelect('');
+            document.getElementById('contract-form')?.classList.add('hidden');
         }
 
         function updateContractAutomationControls() {
@@ -5298,6 +5305,7 @@
         function editContract(id) {
             const contract = savedContracts.find(item => item.id === id);
             if (!contract) return;
+            toggleContractForm(true);
             currentEditingContractId = id;
             document.getElementById('contract-id').value = contract.id;
             document.getElementById('contract-description').value = contract.description;
@@ -6449,6 +6457,29 @@
             if (!workspace || workspace.classList.contains('hidden')) return;
             const tabName = tabFromHash();
             if (tabName) switchTab(tabName, { fromHash: true });
+        });
+
+        function toggleClientForm(force) {
+            const card = document.getElementById('client-form-card');
+            if (!card) return;
+            const show = typeof force === 'boolean' ? force : card.classList.contains('hidden');
+            card.classList.toggle('hidden', !show);
+            if (show) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function toggleContractForm(force) {
+            const form = document.getElementById('contract-form');
+            if (!form) return;
+            const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
+            form.classList.toggle('hidden', !show);
+            if (show) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        document.addEventListener('click', (event) => {
+            const button = event.target && event.target.closest ? event.target.closest('button') : null;
+            if (button && button.textContent.trim() === 'Editar' && button.closest('#clients-view')) {
+                toggleClientForm(true);
+            }
         });
 
         async function switchTab(tabName, options = {}) {
