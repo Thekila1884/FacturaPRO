@@ -3286,7 +3286,7 @@
             document.getElementById('catalog-client-id').value = '';
             document.getElementById('client-form-title').textContent = 'Agregar cliente';
             document.getElementById('client-form-submit').textContent = 'Guardar cliente';
-            document.getElementById('client-form-cancel').classList.add('hidden');
+            document.getElementById('client-form-cancel').classList.remove('hidden');
         }
 
         async function saveCatalogClient(event) {
@@ -4759,7 +4759,7 @@
             document.getElementById('contract-id').value = '';
             document.getElementById('contract-form-title').textContent = 'Crear contrato';
             document.getElementById('contract-form-submit').textContent = 'Guardar contrato';
-            document.getElementById('contract-form-cancel').classList.add('hidden');
+            document.getElementById('contract-form-cancel').classList.remove('hidden');
             document.getElementById('contract-interval-days').value = '30';
             document.getElementById('contract-interval-days').disabled = false;
             document.getElementById('contract-plan-amount').value = '';
