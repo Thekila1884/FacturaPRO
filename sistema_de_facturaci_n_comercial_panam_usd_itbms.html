@@ -6493,11 +6493,15 @@
         function exitRegistrationMode(viewId, formId) {
             const view = document.getElementById(viewId);
             const form = document.getElementById(formId);
-            if (!view || view.dataset?.registerMode !== 'true') return;
-            (view._hiddenByRegister || []).forEach(child => child.classList.remove('hidden'));
-            view._hiddenByRegister = [];
-            view.dataset.registerMode = 'false';
-            if (form) form.classList.add('hidden');
+            if (view && view.dataset?.registerMode === 'true') {
+                (view._hiddenByRegister || []).forEach(child => child.classList.remove('hidden'));
+                view._hiddenByRegister = [];
+                view.dataset.registerMode = 'false';
+            }
+            if (form) {
+                form.classList.add('hidden');
+                form.classList.remove('register-overlay');
+            }
         }
 
         function toggleClientForm(force) {
