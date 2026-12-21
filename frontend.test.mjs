@@ -53,7 +53,7 @@ test('plans module shows the three monthly plans and is reachable from navigatio
         className: ''
     });
     const elements = Object.fromEntries(
-        ['home', 'editor', 'history', 'clients', 'reports', 'receivables', 'payments', 'contracts', 'plans', 'team', 'quotations']
+        ['home', 'editor', 'history', 'clients', 'reports', 'receivables', 'payments', 'contracts', 'plans', 'team', 'quotations', 'payables']
             .flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );
     elements['header-print-button'] = makeElement();
@@ -86,7 +86,7 @@ test('tab navigation returns to login when the session is not authorized', async
         },
         className: ''
     });
-    const names = ['home', 'editor', 'history', 'clients', 'reports', 'receivables', 'payments', 'contracts', 'plans', 'team', 'quotations'];
+    const names = ['home', 'editor', 'history', 'clients', 'reports', 'receivables', 'payments', 'contracts', 'plans', 'team', 'quotations', 'payables'];
     const elements = Object.fromEntries(
         names.flatMap(name => [[`${name}-view`, makeElement()], [`tab-btn-${name}`, makeElement()]])
     );

@@ -481,6 +481,39 @@ function auditInvoiceChange(previous, next, session, reason = '') {
     );
 }
 
+function validatePayables(input) {
+    const fail = (message) => { const error = new Error(message); error.status = 400; throw error; };
+    if (!Array.isArray(input) || input.length > 5000) fail('La lista de cuentas por pagar no es válida.');
+    const ids = new Set();
+    return input.map(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) fail('Un pago registrado no es válido.');
+        const id = typeof item.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(item.id) ? item.id : randomBytes(12).toString('hex');
+        if (ids.has(id)) fail('Hay pagos duplicados en la lista.');
+        ids.add(id);
+        const provider = typeof item.provider === 'string' ? item.provider.trim().slice(0, 200) : '';
+        const concept = typeof item.concept === 'string' ? item.concept.trim().slice(0, 300) : '';
+        const amount = Number(item.amount);
+        if (!provider || !concept || !Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) {
+            fail('Cada pago necesita proveedor, concepto y un monto válido.');
+        }
+        const dueDate = typeof item.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : '';
+        const status = ['Pendiente', 'Pagada', 'Anulada'].includes(item.status) ? item.status : 'Pendiente';
+        const paidAt = status === 'Pagada' && typeof item.paidAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.paidAt) ? item.paidAt : '';
+        return {
+            id,
+            provider,
+            concept,
+            amount: Math.round(amount * 100) / 100,
+            dueDate,
+            method: typeof item.method === 'string' ? item.method.trim().slice(0, 100) : '',
+            notes: typeof item.notes === 'string' ? item.notes.trim().slice(0, 500) : '',
+            status,
+            paidAt,
+            createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString()
+        };
+    });
+}
+
 function validateClients(input) {
     const fail = message => {
         const error = new Error(message);
@@ -3803,6 +3836,20 @@ async function handleApi(request, response, url) {
         const id = decodeURIComponent(clientRoute[1]);
         if (!await removeClient(session, id)) return jsonResponse(response, 404, { error: 'No se encontró el cliente.' });
         return jsonResponse(response, 200, { deleted: true });
+    }
+    if (method === 'GET' && path === '/api/payables') {
+        const rows = await companyRequest(session, 'facturapro_settings', 'select=value&key=eq.payables&limit=1');
+        return jsonResponse(response, 200, { payables: Array.isArray(rows[0]?.value) ? rows[0].value : [] });
+    }
+    if (method === 'PUT' && path === '/api/payables') {
+        const body = await readJson(request);
+        const payables = validatePayables(body.payables);
+        await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: { key: 'payables', value: payables }
+        });
+        return jsonResponse(response, 200, { payables });
     }
     if (method === 'GET' && path === '/api/contracts') {
         return jsonResponse(response, 200, { contracts: await listContracts(session) });

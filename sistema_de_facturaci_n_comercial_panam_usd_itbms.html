@@ -716,6 +716,10 @@
                     <i data-lucide="file-text" class="h-4 w-4"></i>
                     <span>Cotizaciones</span>
                 </button>
+                <button id="tab-btn-payables" onclick="switchTab('payables')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="receipt" class="h-4 w-4"></i>
+                    <span>Por pagar</span>
+                </button>
             </div>
             <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
             <div class="space-y-1">
@@ -1505,6 +1509,53 @@
                 </div>
             </section>
         </div>
+
+        <section id="payables-view" class="hidden space-y-6">
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Cuentas por pagar</h1>
+                        <p class="mt-2 text-sm text-slate-500">Registra qué debes pagar, a quién, cuándo y cómo.</p>
+                    </div>
+                    <button type="button" onclick="togglePayableForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nuevo pago</button>
+                </div>
+                <p id="payables-summary" class="mt-4 text-sm font-semibold text-slate-700"></p>
+            </div>
+
+            <form id="payable-form" onsubmit="savePayableForm(event)" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="text-base font-bold text-slate-900">Registrar pago</h2>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <label class="text-xs font-semibold text-slate-600">Proveedor / beneficiario *<input id="payable-provider" maxlength="200" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Concepto *<input id="payable-concept" maxlength="300" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Monto (USD) *<input id="payable-amount" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Vence<input id="payable-due-date" type="date" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Cómo se paga<input id="payable-method" maxlength="100" placeholder="Transferencia, Yappy, efectivo…" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Notas<input id="payable-notes" maxlength="500" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                </div>
+                <div class="mt-4 flex flex-wrap justify-end gap-2">
+                    <button type="button" onclick="togglePayableForm(false)" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                    <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">Guardar</button>
+                </div>
+            </form>
+
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+                    <h2 class="font-bold text-slate-900">Pagos registrados</h2>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input id="payables-search" oninput="renderPayables()" type="search" aria-label="Buscar pago" placeholder="Buscar proveedor o concepto…" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
+                        <select id="payables-status-filter" onchange="renderPayables()" aria-label="Filtrar por estado" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="">Todos</option><option>Pendiente</option><option>Pagada</option><option>Anulada</option></select>
+                        <button type="button" onclick="exportPayablesCsv()" class="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">CSV</button>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[860px] text-left text-sm">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Proveedor / concepto</th><th class="px-4 py-3">Monto</th><th class="px-4 py-3">Vence</th><th class="px-4 py-3">Método</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3 text-right">Acciones</th></tr></thead>
+                        <tbody id="payables-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <p id="payables-empty" class="hidden p-8 text-center text-sm text-slate-500">No hay pagos registrados.</p>
+            </section>
+        </section>
 
         <section id="quotations-view" class="hidden space-y-6">
             <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
@@ -2657,10 +2708,11 @@
         }
 
         async function enterApplication() {
-            const [data, clientData, contractData] = await Promise.all([
+            const [data, clientData, contractData, payablesData] = await Promise.all([
                 apiRequest('/api/bootstrap'),
                 apiRequest('/api/clients'),
-                apiRequest('/api/contracts')
+                apiRequest('/api/contracts'),
+                apiRequest('/api/payables')
             ]);
             const legacyIssuer = localStorage.getItem(LEGACY_STORAGE_KEYS.ISSUER);
             const legacyInvoices = localStorage.getItem(LEGACY_STORAGE_KEYS.INVOICES);
@@ -2688,6 +2740,7 @@
             savedInvoices = invoices;
             savedClients = clientData.clients;
             savedContracts = contractData.contracts;
+            savedPayables = Array.isArray(payablesData.payables) ? payablesData.payables : [];
             currentCompany = data.company;
             platformAdmin = Boolean(data.platformAdmin);
             const teamCompanyId = document.getElementById('team-company-id');
@@ -6827,6 +6880,133 @@
             return { subtotal, itbms, total: subtotal + itbms, marginAmount };
         }
 
+        let savedPayables = [];
+        let editingPayableId = null;
+
+        function togglePayableForm(force) {
+            const form = document.getElementById('payable-form');
+            const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
+            form.classList.toggle('hidden', !show);
+            if (show) document.getElementById('payable-provider').focus();
+        }
+
+        function resetPayableForm() {
+            editingPayableId = null;
+            document.getElementById('payable-form').reset();
+            document.getElementById('payable-form').classList.add('hidden');
+        }
+
+        async function persistPayables() {
+            const result = await apiRequest('/api/payables', {
+                method: 'PUT',
+                body: JSON.stringify({ payables: savedPayables })
+            });
+            savedPayables = result.payables;
+        }
+
+        async function savePayableForm(event) {
+            event.preventDefault();
+            const provider = document.getElementById('payable-provider').value.trim();
+            const concept = document.getElementById('payable-concept').value.trim();
+            const amount = Number(document.getElementById('payable-amount').value);
+            if (!provider || !concept || !(amount > 0)) {
+                showToast('Completa el proveedor, el concepto y un monto válido.', 'error');
+                return;
+            }
+            const existing = editingPayableId ? savedPayables.find(item => item.id === editingPayableId) : null;
+            const payable = {
+                id: existing?.id || `pay-${Date.now()}`,
+                provider,
+                concept,
+                amount,
+                dueDate: document.getElementById('payable-due-date').value,
+                method: document.getElementById('payable-method').value.trim(),
+                notes: document.getElementById('payable-notes').value.trim(),
+                status: existing?.status || 'Pendiente',
+                paidAt: existing?.paidAt || '',
+                createdAt: existing?.createdAt || new Date().toISOString()
+            };
+            const index = savedPayables.findIndex(item => item.id === payable.id);
+            if (index >= 0) savedPayables[index] = payable; else savedPayables.unshift(payable);
+            try {
+                await persistPayables();
+                resetPayableForm();
+                renderPayables();
+                showToast('Pago registrado.', 'success');
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        function editPayable(id) {
+            const payable = savedPayables.find(item => item.id === id);
+            if (!payable) return;
+            editingPayableId = id;
+            document.getElementById('payable-provider').value = payable.provider;
+            document.getElementById('payable-concept').value = payable.concept;
+            document.getElementById('payable-amount').value = payable.amount;
+            document.getElementById('payable-due-date').value = payable.dueDate || '';
+            document.getElementById('payable-method').value = payable.method || '';
+            document.getElementById('payable-notes').value = payable.notes || '';
+            togglePayableForm(true);
+        }
+
+        async function markPayablePaid(id) {
+            const payable = savedPayables.find(item => item.id === id);
+            if (!payable) return;
+            payable.status = 'Pagada';
+            payable.paidAt = getTodayISO();
+            try { await persistPayables(); renderPayables(); showToast('Pago marcado como pagado.', 'success'); }
+            catch (error) { showToast(error.message, 'error'); }
+        }
+
+        async function deletePayable(id) {
+            if (!confirm('¿Eliminar este pago registrado?')) return;
+            savedPayables = savedPayables.filter(item => item.id !== id);
+            try { await persistPayables(); renderPayables(); showToast('Pago eliminado.', 'success'); }
+            catch (error) { showToast(error.message, 'error'); }
+        }
+
+        function renderPayables() {
+            const tbody = document.getElementById('payables-tbody');
+            if (!tbody) return;
+            const filter = document.getElementById('payables-status-filter')?.value || '';
+            const term = (document.getElementById('payables-search')?.value || '').trim().toLowerCase();
+            const rows = savedPayables
+                .filter(item => !filter || item.status === filter)
+                .filter(item => !term || `${item.provider} ${item.concept}`.toLowerCase().includes(term))
+                .sort((a, b) => (a.status === 'Pagada' ? 1 : 0) - (b.status === 'Pagada' ? 1 : 0) || String(a.dueDate).localeCompare(String(b.dueDate)));
+            const pending = savedPayables.filter(item => item.status === 'Pendiente');
+            const today = getTodayISO();
+            const summary = document.getElementById('payables-summary');
+            if (summary) summary.textContent = `${pending.length} pendiente(s) · ${formatUSD(pending.reduce((sum, item) => sum + item.amount, 0))} · vencidas: ${pending.filter(item => item.dueDate && item.dueDate < today).length}`;
+            const empty = document.getElementById('payables-empty');
+            if (empty) empty.classList.toggle('hidden', rows.length > 0);
+            tbody.innerHTML = rows.map(item => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div></td>
+                    <td class="px-4 py-3 font-bold text-slate-800">${formatUSD(item.amount)}</td>
+                    <td class="px-4 py-3 text-xs ${item.status === 'Pendiente' && item.dueDate && item.dueDate < today ? 'font-bold text-rose-600' : 'text-slate-500'}">${item.dueDate ? formatDateReadable(item.dueDate) : '—'}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(item.method || '—')}</td>
+                    <td class="px-4 py-3"><span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${item.status === 'Pagada' ? 'bg-emerald-50 text-emerald-700' : item.status === 'Anulada' ? 'bg-slate-100 text-slate-600' : 'bg-amber-50 text-amber-700'}">${item.status}</span>${item.paidAt ? `<div class="mt-1 text-[10px] text-slate-400">Pagado ${formatDateReadable(item.paidAt)}</div>` : ''}</td>
+                    <td class="px-4 py-3 text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">
+                        ${item.status === 'Pendiente' ? `<button type="button" onclick="markPayablePaid('${item.id}')" class="rounded bg-emerald-600 px-2 py-1 text-[10px] font-bold text-white hover:bg-emerald-500">Marcar pagado</button>` : ''}
+                        <button type="button" onclick="editPayable('${item.id}')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Editar</button>
+                        <button type="button" onclick="deletePayable('${item.id}')" class="rounded border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50">Eliminar</button>
+                    </div></td>
+                </tr>`).join('');
+        }
+
+        function exportPayablesCsv() {
+            const rows = [['Proveedor', 'Concepto', 'Monto USD', 'Vence', 'Método', 'Estado', 'Pagado', 'Notas'],
+                ...savedPayables.map(item => [item.provider, item.concept, item.amount, item.dueDate, item.method, item.status, item.paidAt, item.notes])];
+            const csv = rows.map(row => row.map(value => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv' }));
+            link.download = `cuentas-por-pagar-${getTodayISO()}.csv`;
+            link.click();
+        }
+
         function openQuotationForm(id = null) {
             editingQuotationId = id;
             const quote = id ? savedQuotations.find(item => item.id === id) : null;
@@ -7177,6 +7357,7 @@
                 clients: document.getElementById('clients-view'),
                 reports: document.getElementById('reports-view'),
                 receivables: document.getElementById('receivables-view'),
+                payables: document.getElementById('payables-view'),
                 payments: document.getElementById('payments-view'),
                 billing: document.getElementById('billing-view'),
                 contracts: document.getElementById('contracts-view'),
@@ -7192,6 +7373,7 @@
                 clients: document.getElementById('tab-btn-clients'),
                 reports: document.getElementById('tab-btn-reports'),
                 receivables: document.getElementById('tab-btn-receivables'),
+                payables: document.getElementById('tab-btn-payables'),
                 payments: document.getElementById('tab-btn-payments'),
                 billing: document.getElementById('tab-btn-billing'),
                 contracts: document.getElementById('tab-btn-contracts'),
@@ -7232,6 +7414,8 @@
                 renderClientCatalog();
             } else if (tabName === 'reports') {
                 renderReports();
+            } else if (tabName === 'payables') {
+                renderPayables();
             } else if (tabName === 'receivables') {
                 if (!document.getElementById('receivables-as-of').value) {
                     document.getElementById('receivables-as-of').value = getTodayISO();
@@ -7261,7 +7445,7 @@
                 home: 'Inicio', editor: 'Generador y Ajustes', history: 'Historial y Facturas',
                 clients: 'Clientes', reports: 'Reportes', receivables: 'Por cobrar',
                 payments: 'Métodos de pago', billing: 'Cobros de clientes', contracts: 'Contratos',
-                plans: 'Planes', team: 'Equipo', improvements: 'Mejoras', quotations: 'Cotizaciones'
+                plans: 'Planes', team: 'Equipo', improvements: 'Mejoras', quotations: 'Cotizaciones', payables: 'Por pagar'
             };
             const mobileTitle = document.getElementById('mobile-view-title');
             if (mobileTitle) mobileTitle.textContent = viewTitles[tabName] || 'FacturaPro';

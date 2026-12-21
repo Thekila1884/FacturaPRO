@@ -505,6 +505,13 @@ test('Supabase Auth and company RLS protect tenant-backed invoice operations', a
     const storedSubscription = await api('/api/subscription');
     assert.equal(storedSubscription.state.planId, 'profesional');
     assert.equal(storedSubscription.state.dueDate, '2027-01-01');
+    await api('/api/payables', {
+        method: 'PUT',
+        body: { payables: [{ id: 'pay-1', provider: 'Proveedor Demo', concept: 'Servicio', amount: 25.5, dueDate: '2027-01-10', method: 'Transferencia', notes: '' }] }
+    });
+    const storedPayables = await api('/api/payables');
+    assert.equal(storedPayables.payables.length, 1);
+    assert.equal(storedPayables.payables[0].amount, 25.5);
     const platformBootstrap = await api('/api/bootstrap');
     assert.equal(platformBootstrap.platformAdmin, true);
     const platformCompanyId = tables.facturapro_companies[0].id;
