@@ -1,0 +1,38 @@
+{
+  "name": "facturapro-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FacturaPro para escritorio (Electron)",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "site.vendedores.facturapro",
+    "productName": "FacturaPro",
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "..",
+        "to": "app",
+        "filter": [
+          "**/*",
+          "!desktop/**",
+          "!.git/**",
+          "!public/**"
+        ]
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    }
+  }
+}
