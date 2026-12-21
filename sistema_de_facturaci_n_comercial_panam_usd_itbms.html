@@ -1518,6 +1518,7 @@
                         </div>
                     </div>
                     <div class="mt-4 flex flex-wrap justify-end gap-2">
+                        <button type="button" onclick="printQuotationPreview()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Imprimir PDF</button>
                         <button type="button" onclick="closeQuotationForm()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
                         <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">Guardar cotización</button>
                     </div>
@@ -6758,32 +6759,32 @@
             if (landscapeButton) landscapeButton.className = landscape ? portraitActive : inactive;
 
             container.innerHTML = `
-                <div style="width:100%;max-width:${landscape ? '100%' : '430px'};aspect-ratio:${landscape ? '297 / 210' : '210 / 297'};overflow:auto;border-radius:10px;border:1px solid #dbe3ec;background:#ffffff;color:#0f172a;padding:${landscape ? '18px 22px' : '22px 20px'};font-family:Inter,Arial,sans-serif;box-shadow:0 18px 40px rgba(2,6,23,.35)">
+                <div style="width:100%;max-width:${landscape ? '100%' : '560px'};aspect-ratio:${landscape ? '297 / 210' : '210 / 297'};overflow:auto;border-radius:10px;border:1px solid #dbe3ec;background:#ffffff;color:#0f172a;padding:${landscape ? '18px 22px' : '22px 20px'};font-family:Inter,Arial,sans-serif;box-shadow:0 18px 40px rgba(2,6,23,.35)">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #047857;padding-bottom:8px">
-                        <div style="display:flex;align-items:center;gap:7px"><span style="display:grid;width:24px;height:24px;place-items:center;border-radius:6px;background:#047857;color:#fff;font-size:11px;font-weight:800">F</span><div><strong style="font-size:11px">FacturaPro</strong><div style="color:#64748b;font-size:6.5px">Cotización comercial · Panamá · USD</div></div></div>
-                        <div style="text-align:right"><div style="color:#94a3b8;font-size:6.5px;font-weight:800;letter-spacing:.6px">COTIZACIÓN</div><div style="font-size:8px;font-weight:700">${escapeHtml(editingQuotationId || 'Nueva')}</div></div>
+                        <div style="display:flex;align-items:center;gap:7px"><span style="display:grid;width:24px;height:24px;place-items:center;border-radius:6px;background:#047857;color:#fff;font-size:16.5px;font-weight:800">F</span><div><strong style="font-size:16.5px">FacturaPro</strong><div style="color:#64748b;font-size:9.8px">Cotización comercial · Panamá · USD</div></div></div>
+                        <div style="text-align:right"><div style="color:#94a3b8;font-size:9.8px;font-weight:800;letter-spacing:.6px">COTIZACIÓN</div><div style="font-size:12.0px;font-weight:700">${escapeHtml(editingQuotationId || 'Nueva')}</div></div>
                     </div>
-                    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:9px;font-size:7px;color:#475569">
-                        <div><div style="color:#94a3b8;font-size:6px;font-weight:800">CLIENTE</div><strong style="font-size:8px;color:#0f172a">${escapeHtml(client)}</strong>${email ? `<div>${escapeHtml(email)}</div>` : ''}</div>
+                    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:9px;font-size:10.5px;color:#475569">
+                        <div><div style="color:#94a3b8;font-size:9.0px;font-weight:800">CLIENTE</div><strong style="font-size:12.0px;color:#0f172a">${escapeHtml(client)}</strong>${email ? `<div>${escapeHtml(email)}</div>` : ''}</div>
                         <div style="text-align:right"><div><b>Válida hasta:</b> ${validUntil ? formatDateReadable(validUntil) : 'Sin límite'}</div><div><b>Fecha:</b> ${formatDateReadable(new Date().toISOString().slice(0, 10))}</div></div>
                     </div>
                     <table style="width:100%;border-collapse:collapse;margin-top:10px">
-                        <thead><tr><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:6px;text-align:left;text-transform:uppercase">Descripción</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:6px;text-align:center">Cant.</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:6px;text-align:right">Precio</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:6px;text-align:right">Total</th></tr></thead>
+                        <thead><tr><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:9.0px;text-align:left;text-transform:uppercase">Descripción</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:9.0px;text-align:center">Cant.</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:9.0px;text-align:right">Precio</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:9.0px;text-align:right">Total</th></tr></thead>
                         <tbody>${items.length === 0
-                            ? '<tr><td colspan="4" style="padding:10px 3px;text-align:center;color:#94a3b8;font-size:7px">Agrega líneas para ver la vista previa</td></tr>'
-                            : items.map(item => `<tr><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:7px">${escapeHtml(item.description)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:7px;text-align:center">${Number(item.qty) || 0}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:7px;text-align:right">${formatUSD(item.price)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:7px;text-align:right">${formatUSD((Number(item.qty) || 0) * (Number(item.price) || 0))}</td></tr>`).join('')}
+                            ? '<tr><td colspan="4" style="padding:10px 3px;text-align:center;color:#94a3b8;font-size:10.5px">Agrega líneas para ver la vista previa</td></tr>'
+                            : items.map(item => `<tr><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px">${escapeHtml(item.description)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:center">${Number(item.qty) || 0}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:right">${formatUSD(item.price)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:right">${formatUSD((Number(item.qty) || 0) * (Number(item.price) || 0))}</td></tr>`).join('')}
                         </tbody>
                     </table>
                     <div style="display:flex;justify-content:flex-end;margin-top:8px">
-                        <div style="min-width:150px;font-size:7px;color:#475569">
+                        <div style="min-width:150px;font-size:10.5px;color:#475569">
                             <div style="display:flex;justify-content:space-between"><span>Subtotal</span><span>${formatUSD(totals.subtotal)}</span></div>
                             <div style="display:flex;justify-content:space-between"><span>ITBMS 7%</span><span>${formatUSD(totals.itbms)}</span></div>
                             ${showMargin ? `<div style="display:flex;justify-content:space-between;color:#047857"><span>Ganancia (${totals.marginPercent}%)</span><span>${formatUSD(totals.marginAmount)}</span></div>` : ''}
-                            <div style="display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px;font-size:9px;font-weight:800;color:#0f172a"><span>Total</span><span>${formatUSD(totals.total)}</span></div>
+                            <div style="display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px;font-size:13.5px;font-weight:800;color:#0f172a"><span>Total</span><span>${formatUSD(totals.total)}</span></div>
                         </div>
                     </div>
-                    ${notes ? `<div style="margin-top:10px;border-left:2px solid #10b981;padding-left:6px;font-size:6.5px;color:#475569"><b>Notas:</b> ${escapeHtml(notes)}</div>` : ''}
-                    <div style="margin-top:14px;border-top:1px solid #e2e8f0;padding-top:6px;color:#94a3b8;font-size:6px;display:flex;justify-content:space-between"><span>By Vendors, S.A.</span><span>vendedores.site</span></div>
+                    ${notes ? `<div style="margin-top:10px;border-left:2px solid #10b981;padding-left:6px;font-size:9.8px;color:#475569"><b>Notas:</b> ${escapeHtml(notes)}</div>` : ''}
+                    <div style="margin-top:14px;border-top:1px solid #e2e8f0;padding-top:6px;color:#94a3b8;font-size:9.0px;display:flex;justify-content:space-between"><span>By Vendors, S.A.</span><span>vendedores.site</span></div>
                 </div>`;
         }
 
@@ -6871,6 +6872,38 @@
                     </div></td>
                 </tr>`).join('');
             lucide.createIcons();
+        }
+
+        function printQuotationPreview() {
+            const client = document.getElementById('quotation-client').value.trim();
+            const items = quotationItems
+                .map(item => ({ id: item.id || Date.now(), description: String(item.description || '').trim(), qty: Number(item.qty) || 0, price: Number(item.price) || 0 }))
+                .filter(item => item.description && item.qty > 0);
+            if (!client || items.length === 0) {
+                showToast('Completa el cliente y al menos una línea válida.', 'error');
+                return;
+            }
+            const totals = quotationTotals(quotationItems);
+            const preview = {
+                id: `preview-${Date.now()}`,
+                client,
+                email: document.getElementById('quotation-email').value.trim(),
+                validUntil: document.getElementById('quotation-valid-until').value,
+                notes: document.getElementById('quotation-notes').value.trim(),
+                items,
+                marginPercent: totals.marginPercent,
+                showMargin: document.getElementById('quotation-show-margin').checked,
+                applyItbms: document.getElementById('quotation-itbms').checked,
+                orientation: quotationOrientation,
+                total: totals.total,
+                createdAt: new Date().toISOString()
+            };
+            savedQuotations.push(preview);
+            try {
+                printQuotation(preview.id);
+            } finally {
+                savedQuotations = savedQuotations.filter(item => item.id !== preview.id);
+            }
         }
 
         function printQuotation(id) {
