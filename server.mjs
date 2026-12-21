@@ -3534,6 +3534,25 @@ async function handleApi(request, response, url) {
         await saveSettingValue(companyId, key, value);
         return jsonResponse(response, 200, { contract: { ...value, id: contractId, companyId } });
     }
+    if (method === 'DELETE' && platformContractRoute) {
+        requirePlatformAdmin(session);
+        const contractId = decodeURIComponent(platformContractRoute[1]);
+        if (!/^[a-f0-9]{20}$/.test(contractId)) return jsonResponse(response, 400, { error: 'Contrato no válido.' });
+        const body = await readJson(request);
+        const companyId = typeof body.companyId === 'string' ? body.companyId : '';
+        if (!companyId) return jsonResponse(response, 400, { error: 'Indica la empresa del contrato.' });
+        const key = `${serviceContractPrefix}${contractId}`;
+        const current = await getSettingValue(companyId, key);
+        if (!current) return jsonResponse(response, 404, { error: 'No se encontró el contrato.' });
+        if (current.status !== 'Cancelado') {
+            return jsonResponse(response, 409, { error: 'Solo se pueden eliminar contratos cancelados.' });
+        }
+        await companyRequest({ companyId, system: true }, 'facturapro_settings', `key=eq.${encodeURIComponent(key)}`, {
+            method: 'DELETE',
+            prefer: 'return=representation'
+        });
+        return jsonResponse(response, 200, { deleted: true });
+    }
     const platformContractShareRoute = path.match(/^\/api\/platform\/contracts\/([^/]+)\/share$/);
     if (method === 'POST' && platformContractShareRoute) {
         requirePlatformAdmin(session);

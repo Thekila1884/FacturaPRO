@@ -964,7 +964,7 @@
                 <div id="subscription-summary" class="mt-5"></div>
             </div>
 
-            <div id="subscription-payment-panel" class="hidden rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
+            <div id="subscription-payment-panel" class="hidden rounded-2xl border border-emerald-800 bg-emerald-950/40 p-5">
                 <div class="mb-4 flex items-center justify-between">
                     <h3 class="flex items-center gap-2 text-sm font-bold text-slate-900"><i data-lucide="circle-dollar-sign" class="h-4 w-4 text-emerald-600"></i> Registrar pago</h3>
                     <button type="button" onclick="closeSubscriptionPanel()" class="rounded p-1 text-slate-400 hover:bg-slate-200" aria-label="Cerrar"><i data-lucide="x" class="h-4 w-4"></i></button>
@@ -1001,7 +1001,7 @@
                 </form>
             </div>
 
-            <div id="subscription-request-panel" class="hidden rounded-2xl border border-blue-200 bg-blue-50/50 p-5">
+            <div id="subscription-request-panel" class="hidden rounded-2xl border border-blue-800 bg-blue-950/40 p-5">
                 <div class="mb-4 flex items-center justify-between">
                     <h3 class="flex items-center gap-2 text-sm font-bold text-slate-900"><i data-lucide="message-square" class="h-4 w-4 text-blue-500"></i> Nueva solicitud</h3>
                     <button type="button" onclick="closeSubscriptionPanel()" class="rounded p-1 text-slate-400 hover:bg-slate-200" aria-label="Cerrar"><i data-lucide="x" class="h-4 w-4"></i></button>
@@ -6139,6 +6139,7 @@
                             <button type="button" onclick="createServiceInvoice('${contract.id}','${contract.companyId}')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Factura</button>
                             ${contract.status !== 'Activo' && contract.status !== 'Cancelado' ? `<button type="button" onclick="setServiceContractStatus('${contract.id}','${contract.companyId}','Activo')" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Activar</button>` : ''}
                             ${contract.status !== 'Cancelado' ? `<button type="button" onclick="setServiceContractStatus('${contract.id}','${contract.companyId}','Cancelado')" class="rounded border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50">Cancelar</button>` : ''}
+                            ${contract.status === 'Cancelado' ? `<button type="button" onclick="deleteServiceContract('${contract.id}','${contract.companyId}')" class="rounded border border-rose-300 bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-800 hover:bg-rose-100">Eliminar</button>` : ''}
                         </div></td>
                     </tr>`).join('')}</tbody>
                 </table></div>`;
@@ -6229,6 +6230,20 @@
                     { method: 'PATCH', body: JSON.stringify({ companyId, status }) }
                 );
                 showToast('Contrato actualizado.', 'success');
+                await loadPlatformPayments();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
+        }
+
+        async function deleteServiceContract(contractId, companyId) {
+            if (!confirm('¿Eliminar este contrato cancelado? Esta acción no se puede deshacer.')) return;
+            try {
+                await apiRequest(`/api/platform/contracts/${encodeURIComponent(contractId)}`, {
+                    method: 'DELETE',
+                    body: JSON.stringify({ companyId })
+                });
+                showToast('Contrato eliminado.', 'success');
                 await loadPlatformPayments();
             } catch (error) {
                 showToast(error.message, 'error');
