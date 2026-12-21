@@ -6,7 +6,8 @@
   "main": "main.cjs",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder"
+    "dist": "electron-builder",
+    "test": "node --experimental-sqlite --test"
   },
   "devDependencies": {
     "electron": "^33.0.0",
