@@ -471,7 +471,7 @@
             overflow-y: auto;
             border-radius: 16px;
             padding: 24px;
-            box-shadow: 0 0 0 100vmax rgba(2, 6, 23, .85), 0 30px 90px rgba(0, 0, 0, .6);
+            box-shadow: 0 30px 90px rgba(0, 0, 0, .6);
         }
         @media (max-width: 1023px) {
             .register-overlay { left: 50%; width: min(920px, calc(100vw - 24px)); }
@@ -613,6 +613,7 @@
 <body class="text-slate-800 antialiased selection:bg-emerald-500 selection:text-white">
 
     <a href="#main-workspace" class="skip-link">Saltar al contenido</a>
+    <div id="overlay-backdrop" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm" onclick="closeAllRegistrationOverlays()"></div>
     <div id="global-loading" class="hidden"><div></div></div>
 
     <section id="auth-view" class="hidden min-h-screen flex items-center justify-center px-4 py-8 bg-gradient-to-br from-slate-100 via-white to-emerald-50">
@@ -5021,6 +5022,7 @@
             updateContractAutomationControls();
             renderContractClientSelect('');
             document.getElementById('contract-form')?.classList.add('hidden');
+            setOverlayBackdrop(false);
         }
 
         function updateContractAutomationControls() {
@@ -6907,6 +6909,7 @@
             const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
             form.classList.toggle('hidden', !show);
             form.classList.toggle('register-overlay', show);
+            setOverlayBackdrop(show);
             if (show) {
                 renderPayableProviderOptions();
                 document.getElementById('payable-provider').focus();
@@ -6938,6 +6941,7 @@
             form.reset();
             form.classList.add('hidden');
             form.classList.remove('register-overlay');
+            setOverlayBackdrop(false);
             document.getElementById('payable-attachment-current').textContent = '';
         }
 
@@ -7377,12 +7381,28 @@
             setTimeout(cleanup, 2000);
         }
 
+        function setOverlayBackdrop(show) {
+            document.getElementById('overlay-backdrop')?.classList.toggle('hidden', !show);
+        }
+
+        function closeAllRegistrationOverlays() {
+            setOverlayBackdrop(false);
+            ['client-catalog-form', 'contract-form', 'payable-form'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.classList.add('hidden');
+                el.classList.remove('register-overlay');
+            });
+            setOverlayBackdrop(false);
+        }
+
         function toggleClientForm(force) {
             const card = document.getElementById('client-catalog-form');
             if (!card) return;
             const show = typeof force === 'boolean' ? force : card.classList.contains('hidden');
             card.classList.toggle('hidden', !show);
             card.classList.toggle('register-overlay', show);
+            setOverlayBackdrop(show);
             if (show) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
@@ -7392,6 +7412,7 @@
             const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
             form.classList.toggle('hidden', !show);
             form.classList.toggle('register-overlay', show);
+            setOverlayBackdrop(show);
             if (show) form.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
 
