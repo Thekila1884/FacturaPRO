@@ -496,6 +496,17 @@ function validateProviders(input) {
             id,
             name,
             account: typeof item.account === 'string' ? item.account.trim().slice(0, 200) : '',
+            installments: Array.isArray(item.installments)
+                ? item.installments.slice(0, 120).map((installment, index) => {
+                    const dueDate = typeof installment?.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(installment.dueDate) ? installment.dueDate : '';
+                    const installmentAmount = Number(installment?.amount);
+                    if (!dueDate || !Number.isFinite(installmentAmount) || installmentAmount <= 0 || installmentAmount > 1_000_000_000) {
+                        fail('Una cuota del pago no es válida.');
+                    }
+                    const installmentPaidAt = typeof installment?.paidAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(installment.paidAt) ? installment.paidAt : '';
+                    return { index, dueDate, amount: Math.round(installmentAmount * 100) / 100, paidAt: installmentPaidAt };
+                })
+                : [],
             location: typeof item.location === 'string' ? item.location.trim().slice(0, 200) : '',
             notes: typeof item.notes === 'string' ? item.notes.trim().slice(0, 500) : '',
             createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString()

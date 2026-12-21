@@ -1539,7 +1539,18 @@
                     <label class="text-xs font-semibold text-slate-600">Dónde se paga<input id="payable-location" maxlength="200" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Cómo funciona el pago<input id="payable-instructions" maxlength="500" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Concepto *<input id="payable-concept" maxlength="300" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Monto (USD) *<input id="payable-amount" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Monto total (USD) *<input id="payable-amount" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Cada cuánto se paga
+                        <select id="payable-frequency" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                            <option value="0">Pago único</option>
+                            <option value="7">Semanal</option>
+                            <option value="15">Quincenal</option>
+                            <option value="30">Mensual</option>
+                        </select>
+                    </label>
+                    <label class="text-xs font-semibold text-slate-600">Número de pagos
+                        <input id="payable-installments" type="number" min="1" max="120" value="1" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                    </label>
                     <label class="text-xs font-semibold text-slate-600">Vence<input id="payable-due-date" type="date" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Cómo se paga
                         <select id="payable-method" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
@@ -7055,6 +7066,21 @@
                 return;
             }
             const existing = editingPayableId ? savedPayables.find(item => item.id === editingPayableId) : null;
+            const dueDateValue = document.getElementById('payable-due-date').value;
+            const frequency = Number(document.getElementById('payable-frequency').value) || 0;
+            const installmentCount = Math.max(1, Math.min(120, Number(document.getElementById('payable-installments').value) || 1));
+            let installments = Array.isArray(existing?.installments) ? existing.installments : [];
+            if (installments.length === 0 && installmentCount > 1 && dueDateValue) {
+                const perInstallment = Math.round((amount / installmentCount) * 100) / 100;
+                installments = Array.from({ length: installmentCount }, (_, index) => ({
+                    index,
+                    dueDate: addContractDays(dueDateValue, index * (frequency || 30)),
+                    amount: index === installmentCount - 1
+                        ? Math.round((amount - perInstallment * (installmentCount - 1)) * 100) / 100
+                        : perInstallment,
+                    paidAt: ''
+                }));
+            }
             const attachmentInput = document.getElementById('payable-attachment');
             const attachmentFile = attachmentInput?.files?.[0] || null;
             let attachment = existing?.attachment || null;
@@ -7077,6 +7103,7 @@
                 status: existing?.status || 'Pendiente',
                 paidAt: existing?.paidAt || '',
                 createdAt: existing?.createdAt || new Date().toISOString(),
+                installments,
                 attachment
             };
             const index = savedPayables.findIndex(item => item.id === payable.id);
@@ -7143,15 +7170,27 @@
                 .filter(item => !filter || item.status === filter)
                 .filter(item => !term || `${item.provider} ${item.concept}`.toLowerCase().includes(term))
                 .sort((a, b) => (a.status === 'Pagada' ? 1 : 0) - (b.status === 'Pagada' ? 1 : 0) || String(a.dueDate).localeCompare(String(b.dueDate)));
-            const pending = savedPayables.filter(item => item.status === 'Pendiente');
             const today = getTodayISO();
+            const openItems = savedPayables.filter(item => item.status !== 'Pagada' && item.status !== 'Anulada');
+            const pendingAmount = openItems.reduce((sum, item) => {
+                if (Array.isArray(item.installments) && item.installments.length) {
+                    return sum + item.installments.filter(installment => !installment.paidAt).reduce((total, installment) => total + installment.amount, 0);
+                }
+                return sum + item.amount;
+            }, 0);
+            const overdueInstallments = openItems.reduce((count, item) => {
+                if (Array.isArray(item.installments) && item.installments.length) {
+                    return count + item.installments.filter(installment => !installment.paidAt && installment.dueDate < today).length;
+                }
+                return count + (item.dueDate && item.dueDate < today ? 1 : 0);
+            }, 0);
             const summary = document.getElementById('payables-summary');
-            if (summary) summary.textContent = `${pending.length} pendiente(s) · ${formatUSD(pending.reduce((sum, item) => sum + item.amount, 0))} · vencidas: ${pending.filter(item => item.dueDate && item.dueDate < today).length}`;
+            if (summary) summary.textContent = `${openItems.length} cuenta(s) pendiente(s) · ${formatUSD(pendingAmount)} · cuotas vencidas: ${overdueInstallments}`;
             const empty = document.getElementById('payables-empty');
             if (empty) empty.classList.toggle('hidden', rows.length > 0);
             tbody.innerHTML = rows.map(item => `
                 <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div>${item.account || item.location ? `<div class="text-[11px] text-slate-400">${escapeHtml([item.account, item.location].filter(Boolean).join(' · '))}</div>` : ''}${item.attachment?.fileName ? `<button type="button" onclick="downloadPayableAttachment('${item.id}')" class="mt-1 rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Ver adjunto</button>` : ''}</td>
+                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div>${item.account || item.location ? `<div class="text-[11px] text-slate-400">${escapeHtml([item.account, item.location].filter(Boolean).join(' · '))}</div>` : ''}${Array.isArray(item.installments) && item.installments.length ? `<div class="mt-2 flex flex-wrap gap-1.5">${item.installments.map((installment, index) => `<button type="button" onclick="payPayableInstallment('${item.id}',${index})" title="${installment.paidAt ? `Pagada el ${formatDateReadable(installment.paidAt)}` : 'Marcar cuota como pagada'}" class="rounded-full border px-2 py-0.5 text-[10px] font-semibold ${installment.paidAt ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : installment.dueDate < today ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-300 bg-slate-50 text-slate-600'}">${formatDateReadable(installment.dueDate)} · ${formatUSD(installment.amount)}${installment.paidAt ? ' ✓' : ''}</button>`).join('')}</div>` : ''}${item.attachment?.fileName ? `<button type="button" onclick="downloadPayableAttachment('${item.id}')" class="mt-1 rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Ver adjunto</button>` : ''}</td>
                     <td class="px-4 py-3 font-bold text-slate-800">${formatUSD(item.amount)}</td>
                     <td class="px-4 py-3 text-xs ${item.status === 'Pendiente' && item.dueDate && item.dueDate < today ? 'font-bold text-rose-600' : 'text-slate-500'}">${item.dueDate ? formatDateReadable(item.dueDate) : '—'}</td>
                     <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(item.method || '—')}</td>
@@ -7162,6 +7201,31 @@
                         <button type="button" onclick="deletePayable('${item.id}')" class="rounded border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50">Eliminar</button>
                     </div></td>
                 </tr>`).join('');
+        }
+
+        async function payPayableInstallment(id, index) {
+            const payable = savedPayables.find(item => item.id === id);
+            const installment = payable?.installments?.[index];
+            if (!installment) return;
+            if (installment.paidAt) {
+                if (!confirm('¿Marcar esta cuota como pendiente otra vez?')) return;
+                installment.paidAt = '';
+            } else {
+                installment.paidAt = getTodayISO();
+            }
+            if (payable.installments.every(item => item.paidAt)) {
+                payable.status = 'Pagada';
+                payable.paidAt = getTodayISO();
+            } else {
+                payable.status = 'Pendiente';
+                payable.paidAt = '';
+            }
+            try {
+                await persistPayables();
+                renderPayables();
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
         }
 
         function downloadPayableAttachment(id) {
