@@ -1518,7 +1518,10 @@
                         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Cuentas por pagar</h1>
                         <p class="mt-2 text-sm text-slate-500">Registra qué debes pagar, a quién, cuándo y cómo.</p>
                     </div>
-                    <button type="button" onclick="togglePayableForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nuevo pago</button>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="toggleProviderForm()" class="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"><i data-lucide="building-2" class="h-4 w-4"></i> Registrar proveedor</button>
+                        <button type="button" onclick="togglePayableForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nuevo pago</button>
+                    </div>
                 </div>
                 <p id="payables-summary" class="mt-4 text-sm font-semibold text-slate-700"></p>
             </div>
@@ -1526,10 +1529,15 @@
             <form id="payable-form" onsubmit="savePayableForm(event)" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 class="text-base font-bold text-slate-900">Registrar pago</h2>
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <label class="text-xs font-semibold text-slate-600">Proveedor / beneficiario *
-                        <input id="payable-provider" list="payable-provider-options" maxlength="200" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
-                        <datalist id="payable-provider-options"></datalist>
+                    <label class="text-xs font-semibold text-slate-600">Proveedor / cliente *
+                        <select id="payable-provider-select" onchange="onPayableProviderChange(this.value)" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></select>
                     </label>
+                    <label id="payable-provider-other-wrap" class="hidden text-xs font-semibold text-slate-600">Otro proveedor
+                        <input id="payable-provider" maxlength="200" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                    </label>
+                    <label class="text-xs font-semibold text-slate-600">Cuenta / destino<input id="payable-account" maxlength="200" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Dónde se paga<input id="payable-location" maxlength="200" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Cómo funciona el pago<input id="payable-instructions" maxlength="500" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Concepto *<input id="payable-concept" maxlength="300" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Monto (USD) *<input id="payable-amount" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Vence<input id="payable-due-date" type="date" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
@@ -1554,6 +1562,22 @@
                 <div class="mt-4 flex flex-wrap justify-end gap-2">
                     <button type="button" onclick="togglePayableForm(false)" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
                     <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">Guardar</button>
+                </div>
+            </form>
+
+            <form id="provider-form" onsubmit="saveProviderForm(event)" class="register-overlay hidden">
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <h2 class="text-lg font-bold text-slate-900">Registrar proveedor</h2>
+                    <div class="mt-4 grid gap-3 sm:grid-cols-2">
+                        <label class="text-xs font-semibold text-slate-600">Nombre del proveedor *<input id="provider-name" maxlength="200" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">Cuenta / destino<input id="provider-account" maxlength="200" placeholder="Banco, número de cuenta, Yappy…" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">Dónde (sucursal, ciudad)<input id="provider-location" maxlength="200" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                        <label class="text-xs font-semibold text-slate-600">Cómo funciona el pago<input id="provider-notes" maxlength="500" placeholder="Transferencia, horario, referencia…" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    </div>
+                    <div class="mt-4 flex flex-wrap justify-end gap-2">
+                        <button type="button" onclick="toggleProviderForm(false)" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                        <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">Guardar proveedor</button>
+                    </div>
                 </div>
             </form>
 
@@ -2727,11 +2751,12 @@
         }
 
         async function enterApplication() {
-            const [data, clientData, contractData, payablesData] = await Promise.all([
+            const [data, clientData, contractData, payablesData, providersData] = await Promise.all([
                 apiRequest('/api/bootstrap'),
                 apiRequest('/api/clients'),
                 apiRequest('/api/contracts'),
-                apiRequest('/api/payables')
+                apiRequest('/api/payables'),
+                apiRequest('/api/providers')
             ]);
             const legacyIssuer = localStorage.getItem(LEGACY_STORAGE_KEYS.ISSUER);
             const legacyInvoices = localStorage.getItem(LEGACY_STORAGE_KEYS.INVOICES);
@@ -2760,6 +2785,7 @@
             savedClients = clientData.clients;
             savedContracts = contractData.contracts;
             savedPayables = Array.isArray(payablesData.payables) ? payablesData.payables : [];
+            savedProviders = Array.isArray(providersData.providers) ? providersData.providers : [];
             currentCompany = data.company;
             platformAdmin = Boolean(data.platformAdmin);
             const teamCompanyId = document.getElementById('team-company-id');
@@ -6902,6 +6928,7 @@
         }
 
         let savedPayables = [];
+        let savedProviders = [];
         let editingPayableId = null;
 
         function togglePayableForm(force) {
@@ -6917,13 +6944,74 @@
         }
 
         function renderPayableProviderOptions() {
-            const options = document.getElementById('payable-provider-options');
-            if (!options) return;
-            const names = [...new Set([
-                ...savedPayables.map(item => item.provider).filter(Boolean),
-                ...savedClients.map(client => client.name).filter(Boolean)
-            ])].sort((a, b) => a.localeCompare(b, 'es'));
-            options.innerHTML = names.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+            const select = document.getElementById('payable-provider-select');
+            if (!select) return;
+            const current = select.value;
+            select.replaceChildren(new Option('Selecciona un proveedor o cliente', ''));
+            if (savedProviders.length) {
+                const group = document.createElement('optgroup');
+                group.label = 'Proveedores';
+                savedProviders.forEach(provider => group.appendChild(new Option(provider.name, provider.id)));
+                select.appendChild(group);
+            }
+            if (savedClients.length) {
+                const group = document.createElement('optgroup');
+                group.label = 'Clientes';
+                savedClients.forEach(client => group.appendChild(new Option(client.name, client.id)));
+                select.appendChild(group);
+            }
+            select.appendChild(new Option('Otro (escribir)', '__other__'));
+            if (current) select.value = current;
+        }
+
+        function onPayableProviderChange(value) {
+            const otherWrap = document.getElementById('payable-provider-other-wrap');
+            if (otherWrap) otherWrap.classList.toggle('hidden', value !== '__other__');
+            const provider = savedProviders.find(item => item.id === value);
+            const client = savedClients.find(item => item.id === value);
+            if (provider) {
+                document.getElementById('payable-provider').value = provider.name;
+                document.getElementById('payable-account').value = provider.account || '';
+                document.getElementById('payable-location').value = provider.location || '';
+                document.getElementById('payable-instructions').value = provider.notes || '';
+            } else if (client) {
+                document.getElementById('payable-provider').value = client.name;
+            }
+        }
+
+        async function persistProviders() {
+            const result = await apiRequest('/api/providers', { method: 'PUT', body: JSON.stringify({ providers: savedProviders }) });
+            savedProviders = result.providers;
+        }
+
+        function toggleProviderForm(force) {
+            const form = document.getElementById('provider-form');
+            const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
+            form.classList.toggle('hidden', !show);
+            form.classList.toggle('register-overlay', show);
+            setOverlayBackdrop(show);
+            if (show) document.getElementById('provider-name').focus();
+        }
+
+        async function saveProviderForm(event) {
+            event.preventDefault();
+            const name = document.getElementById('provider-name').value.trim();
+            if (!name) { showToast('Escribe el nombre del proveedor.', 'error'); return; }
+            savedProviders.unshift({
+                id: `prv-${Date.now()}`,
+                name,
+                account: document.getElementById('provider-account').value.trim(),
+                location: document.getElementById('provider-location').value.trim(),
+                notes: document.getElementById('provider-notes').value.trim(),
+                createdAt: new Date().toISOString()
+            });
+            try {
+                await persistProviders();
+                document.getElementById('provider-form').reset();
+                toggleProviderForm(false);
+                renderPayableProviderOptions();
+                showToast('Proveedor registrado.', 'success');
+            } catch (error) { showToast(error.message, 'error'); }
         }
 
         function fileToBase64(file) {
@@ -6955,7 +7043,11 @@
 
         async function savePayableForm(event) {
             event.preventDefault();
-            const provider = document.getElementById('payable-provider').value.trim();
+            const selectedProvider = document.getElementById('payable-provider-select').value;
+            const provider = selectedProvider === '__other__'
+                ? document.getElementById('payable-provider').value.trim()
+                : (savedProviders.find(item => item.id === selectedProvider)?.name
+                    || savedClients.find(item => item.id === selectedProvider)?.name || '');
             const concept = document.getElementById('payable-concept').value.trim();
             const amount = Number(document.getElementById('payable-amount').value);
             if (!provider || !concept || !(amount > 0)) {
@@ -6978,6 +7070,9 @@
                 amount,
                 dueDate: document.getElementById('payable-due-date').value,
                 method: document.getElementById('payable-method').value.trim(),
+                account: document.getElementById('payable-account').value.trim(),
+                location: document.getElementById('payable-location').value.trim(),
+                instructions: document.getElementById('payable-instructions').value.trim(),
                 notes: document.getElementById('payable-notes').value.trim(),
                 status: existing?.status || 'Pendiente',
                 paidAt: existing?.paidAt || '',
@@ -7001,6 +7096,19 @@
             if (!payable) return;
             editingPayableId = id;
             document.getElementById('payable-provider').value = payable.provider;
+            document.getElementById('payable-account').value = payable.account || '';
+            document.getElementById('payable-location').value = payable.location || '';
+            document.getElementById('payable-instructions').value = payable.instructions || '';
+            const providerMatch = savedProviders.find(item => item.name === payable.provider);
+            const clientMatch = savedClients.find(item => item.name === payable.provider);
+            const providerSelect = document.getElementById('payable-provider-select');
+            if (providerMatch || clientMatch) {
+                providerSelect.value = (providerMatch || clientMatch).id;
+                document.getElementById('payable-provider-other-wrap').classList.add('hidden');
+            } else {
+                providerSelect.value = '__other__';
+                document.getElementById('payable-provider-other-wrap').classList.remove('hidden');
+            }
             document.getElementById('payable-concept').value = payable.concept;
             document.getElementById('payable-amount').value = payable.amount;
             document.getElementById('payable-due-date').value = payable.dueDate || '';
@@ -7043,7 +7151,7 @@
             if (empty) empty.classList.toggle('hidden', rows.length > 0);
             tbody.innerHTML = rows.map(item => `
                 <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div>${item.attachment?.fileName ? `<button type="button" onclick="downloadPayableAttachment('${item.id}')" class="mt-1 rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Ver adjunto</button>` : ''}</td>
+                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div>${item.account || item.location ? `<div class="text-[11px] text-slate-400">${escapeHtml([item.account, item.location].filter(Boolean).join(' · '))}</div>` : ''}${item.attachment?.fileName ? `<button type="button" onclick="downloadPayableAttachment('${item.id}')" class="mt-1 rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Ver adjunto</button>` : ''}</td>
                     <td class="px-4 py-3 font-bold text-slate-800">${formatUSD(item.amount)}</td>
                     <td class="px-4 py-3 text-xs ${item.status === 'Pendiente' && item.dueDate && item.dueDate < today ? 'font-bold text-rose-600' : 'text-slate-500'}">${item.dueDate ? formatDateReadable(item.dueDate) : '—'}</td>
                     <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(item.method || '—')}</td>
@@ -7387,7 +7495,7 @@
 
         function closeAllRegistrationOverlays() {
             setOverlayBackdrop(false);
-            ['client-catalog-form', 'contract-form', 'payable-form'].forEach(id => {
+            ['client-catalog-form', 'contract-form', 'payable-form', 'provider-form'].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.classList.add('hidden');

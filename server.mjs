@@ -481,6 +481,28 @@ function auditInvoiceChange(previous, next, session, reason = '') {
     );
 }
 
+function validateProviders(input) {
+    const fail = (message) => { const error = new Error(message); error.status = 400; throw error; };
+    if (!Array.isArray(input) || input.length > 2000) fail('La lista de proveedores no es válida.');
+    const ids = new Set();
+    return input.map(item => {
+        if (!item || typeof item !== 'object' || Array.isArray(item)) fail('Un proveedor no es válido.');
+        const id = typeof item.id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(item.id) ? item.id : randomBytes(12).toString('hex');
+        if (ids.has(id)) fail('Hay proveedores duplicados.');
+        ids.add(id);
+        const name = typeof item.name === 'string' ? item.name.trim().slice(0, 200) : '';
+        if (!name) fail('Cada proveedor necesita un nombre.');
+        return {
+            id,
+            name,
+            account: typeof item.account === 'string' ? item.account.trim().slice(0, 200) : '',
+            location: typeof item.location === 'string' ? item.location.trim().slice(0, 200) : '',
+            notes: typeof item.notes === 'string' ? item.notes.trim().slice(0, 500) : '',
+            createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString()
+        };
+    });
+}
+
 function validatePayables(input) {
     const fail = (message) => { const error = new Error(message); error.status = 400; throw error; };
     if (!Array.isArray(input) || input.length > 5000) fail('La lista de cuentas por pagar no es válida.');
@@ -518,6 +540,9 @@ function validatePayables(input) {
             dueDate,
             method: typeof item.method === 'string' ? item.method.trim().slice(0, 100) : '',
             notes: typeof item.notes === 'string' ? item.notes.trim().slice(0, 500) : '',
+            account: typeof item.account === 'string' ? item.account.trim().slice(0, 200) : '',
+            location: typeof item.location === 'string' ? item.location.trim().slice(0, 200) : '',
+            instructions: typeof item.instructions === 'string' ? item.instructions.trim().slice(0, 500) : '',
             status,
             paidAt,
             createdAt: typeof item.createdAt === 'string' ? item.createdAt : new Date().toISOString()
@@ -3861,6 +3886,20 @@ async function handleApi(request, response, url) {
             body: { key: 'payables', value: payables }
         });
         return jsonResponse(response, 200, { payables });
+    }
+    if (method === 'GET' && path === '/api/providers') {
+        const rows = await companyRequest(session, 'facturapro_settings', 'select=value&key=eq.providers&limit=1');
+        return jsonResponse(response, 200, { providers: Array.isArray(rows[0]?.value) ? rows[0].value : [] });
+    }
+    if (method === 'PUT' && path === '/api/providers') {
+        const body = await readJson(request);
+        const providers = validateProviders(body.providers);
+        await companyRequest(session, 'facturapro_settings', 'on_conflict=empresa_id,key', {
+            method: 'POST',
+            prefer: 'resolution=merge-duplicates,return=minimal',
+            body: { key: 'providers', value: providers }
+        });
+        return jsonResponse(response, 200, { providers });
     }
     if (method === 'GET' && path === '/api/contracts') {
         return jsonResponse(response, 200, { contracts: await listContracts(session) });
