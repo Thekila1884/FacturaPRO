@@ -2701,7 +2701,7 @@
             updatePreview();
             renderHistoryTable();
             lucide.createIcons();
-            switchTab(tabFromHash() || 'home');
+            switchTab(tabFromHash() || getLastTab() || 'home');
         }
 
         // =========================================================================
@@ -6641,6 +6641,15 @@
             return Object.entries(VIEW_ROUTES).find(([, route]) => route.replace(/^\//, '') === path)?.[0] || '';
         }
 
+        function getLastTab() {
+            try {
+                const value = localStorage.getItem('facturapro-last-tab');
+                return value && Object.prototype.hasOwnProperty.call(VIEW_ROUTES, value) ? value : '';
+            } catch (error) {
+                return '';
+            }
+        }
+
         function syncHash(tabName) {
             if (typeof history === 'undefined' || typeof history.replaceState !== 'function') return;
             const target = `#${VIEW_ROUTES[tabName] || '/inicio'}`;
@@ -7224,6 +7233,7 @@
             const mobileTitle = document.getElementById('mobile-view-title');
             if (mobileTitle) mobileTitle.textContent = viewTitles[tabName] || 'FacturaPro';
             if (!options.fromHash) syncHash(tabName);
+            try { localStorage.setItem('facturapro-last-tab', tabName); } catch (error) { /* sin almacenamiento */ }
             toggleAppSidebar(false);
             lucide.createIcons();
         }
