@@ -1497,16 +1497,20 @@
                                 </div>
                                 <div id="quotation-items" class="mt-2 space-y-2"></div>
                             </div>
-                            <div class="grid gap-3 sm:grid-cols-3">
-                                <label class="text-xs font-semibold text-slate-600">Margen de ganancia (%)
-                                    <input id="quotation-margin" type="number" min="0" max="1000" step="0.01" value="0" oninput="renderQuotationPreview()" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
-                                </label>
-                                <label class="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
-                                    <input id="quotation-show-margin" type="checkbox" onchange="renderQuotationPreview()" class="h-4 w-4 rounded border-slate-300 text-emerald-600"> Mostrar margen
-                                </label>
-                                <label class="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
-                                    <input id="quotation-itbms" type="checkbox" checked onchange="renderQuotationPreview()" class="h-4 w-4 rounded border-slate-300 text-emerald-600"> Aplicar ITBMS 7%
-                                </label>
+                            <div class="rounded-xl border border-slate-200 p-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Margen de ganancia por rango de precio</p>
+                                    <button type="button" onclick="addMarginTier()" class="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">+ Agregar rango</button>
+                                </div>
+                                <div id="quotation-margin-tiers" class="mt-2 space-y-2"></div>
+                                <div class="mt-3 flex flex-wrap items-center gap-4">
+                                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                                        <input id="quotation-show-margin" type="checkbox" onchange="renderQuotationPreview()" class="h-4 w-4 rounded border-slate-300 text-emerald-600"> Mostrar margen
+                                    </label>
+                                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                                        <input id="quotation-itbms" type="checkbox" checked onchange="renderQuotationPreview()" class="h-4 w-4 rounded border-slate-300 text-emerald-600"> Aplicar ITBMS 7%
+                                    </label>
+                                </div>
                             </div>
                             <label class="block text-xs font-semibold text-slate-600">Notas
                                 <textarea id="quotation-notes" rows="2" maxlength="1000" oninput="renderQuotationPreview()" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></textarea>
@@ -6635,6 +6639,70 @@
         let editingQuotationId = null;
         let quotationItems = [];
         let quotationOrientation = 'portrait';
+        let quotationMarginTiers = [{ min: 1, max: 5, percent: 5 }];
+
+        function marginTiersStorageKey() {
+            return `facturapro-margin-tiers:${currentCompany?.id || 'empresa'}`;
+        }
+
+        function loadMarginTiers() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(marginTiersStorageKey()) || 'null');
+                if (Array.isArray(parsed) && parsed.length) {
+                    quotationMarginTiers = parsed.map(tier => ({ min: Number(tier.min) || 0, max: Number(tier.max) || 0, percent: Number(tier.percent) || 0 }));
+                }
+            } catch (error) { /* se mantiene el valor por defecto */ }
+        }
+
+        function persistMarginTiers() {
+            try { localStorage.setItem(marginTiersStorageKey(), JSON.stringify(quotationMarginTiers)); } catch (error) { /* sin almacenamiento */ }
+        }
+
+        function marginForPrice(price, tiers = quotationMarginTiers) {
+            const value = Number(price) || 0;
+            const tier = (tiers || []).find(item => value >= Number(item.min) && value <= Number(item.max));
+            return tier ? Number(tier.percent) || 0 : 0;
+        }
+
+        function renderMarginTiers() {
+            const container = document.getElementById('quotation-margin-tiers');
+            if (!container) return;
+            container.innerHTML = quotationMarginTiers.length === 0
+                ? '<p class="text-xs text-slate-500">Sin rangos: el margen será 0%. Agrega uno para calcularlo por precio.</p>'
+                : quotationMarginTiers.map((tier, index) => `
+                    <div class="grid items-center gap-2 sm:grid-cols-12">
+                        <label class="text-[10px] font-semibold text-slate-500 sm:col-span-2">Desde (USD)
+                            <input type="number" min="0" step="0.01" value="${tier.min}" oninput="updateMarginTier(${index}, 'min', this.value)" class="mt-0.5 w-full rounded border border-slate-300 p-1.5 text-xs">
+                        </label>
+                        <label class="text-[10px] font-semibold text-slate-500 sm:col-span-2">Hasta (USD)
+                            <input type="number" min="0" step="0.01" value="${tier.max}" oninput="updateMarginTier(${index}, 'max', this.value)" class="mt-0.5 w-full rounded border border-slate-300 p-1.5 text-xs">
+                        </label>
+                        <label class="text-[10px] font-semibold text-slate-500 sm:col-span-2">Margen (%)
+                            <input type="number" min="0" max="1000" step="0.01" value="${tier.percent}" oninput="updateMarginTier(${index}, 'percent', this.value)" class="mt-0.5 w-full rounded border border-slate-300 p-1.5 text-xs">
+                        </label>
+                        <button type="button" onclick="removeMarginTier(${index})" aria-label="Eliminar rango" class="mt-3 text-rose-600 sm:col-span-1">✕</button>
+                    </div>`).join('');
+        }
+
+        function addMarginTier() {
+            quotationMarginTiers.push({ min: 0, max: 0, percent: 0 });
+            renderMarginTiers();
+            renderQuotationPreview();
+        }
+
+        function removeMarginTier(index) {
+            quotationMarginTiers.splice(index, 1);
+            persistMarginTiers();
+            renderMarginTiers();
+            renderQuotationPreview();
+        }
+
+        function updateMarginTier(index, field, value) {
+            if (!quotationMarginTiers[index]) return;
+            quotationMarginTiers[index][field] = Number(value) || 0;
+            persistMarginTiers();
+            renderQuotationPreview();
+        }
 
         function quotationStorageKey() {
             return `facturapro-quotations:${currentCompany?.id || 'empresa'}`;
@@ -6659,9 +6727,11 @@
             const subtotal = items.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.price) || 0), 0);
             const applyItbms = document.getElementById('quotation-itbms')?.checked !== false;
             const itbms = applyItbms ? subtotal * 0.07 : 0;
-            const marginPercent = Number(document.getElementById('quotation-margin')?.value) || 0;
-            const marginAmount = subtotal * marginPercent / 100;
-            return { subtotal, itbms, total: subtotal + itbms, marginPercent, marginAmount };
+            const marginAmount = items.reduce((sum, item) => {
+                const line = (Number(item.qty) || 0) * (Number(item.price) || 0);
+                return sum + line * marginForPrice(item.price) / 100;
+            }, 0);
+            return { subtotal, itbms, total: subtotal + itbms, marginAmount };
         }
 
         function openQuotationForm(id = null) {
@@ -6671,6 +6741,9 @@
                 ? quote.items.map(item => ({ ...item }))
                 : [{ id: Date.now(), description: '', qty: 1, price: 0 }];
             quotationOrientation = quote?.orientation || 'portrait';
+            if (Array.isArray(quote?.marginTiers) && quote.marginTiers.length) quotationMarginTiers = quote.marginTiers.map(tier => ({ ...tier }));
+            else loadMarginTiers();
+            renderMarginTiers();
             document.getElementById('quotation-form-title').textContent = quote ? 'Editar cotización' : 'Nueva cotización';
             document.getElementById('quotation-client').value = quote?.client || '';
             document.getElementById('quotation-email').value = quote?.email || '';
@@ -6772,14 +6845,14 @@
                         <thead><tr><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:9.0px;text-align:left;text-transform:uppercase">Descripción</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:9.0px;text-align:center">Cant.</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:9.0px;text-align:right">Precio</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:9.0px;text-align:right">Total</th></tr></thead>
                         <tbody>${items.length === 0
                             ? '<tr><td colspan="4" style="padding:10px 3px;text-align:center;color:#94a3b8;font-size:10.5px">Agrega líneas para ver la vista previa</td></tr>'
-                            : items.map(item => `<tr><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px">${escapeHtml(item.description)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:center">${Number(item.qty) || 0}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:right">${formatUSD(item.price)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:right">${formatUSD((Number(item.qty) || 0) * (Number(item.price) || 0))}</td></tr>`).join('')}
+                            : items.map(item => `<tr><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px">${escapeHtml(item.description)}${showMargin ? ` <span style="color:#047857;font-weight:700">(${marginForPrice(item.price)}%)</span>` : ''}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:center">${Number(item.qty) || 0}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:right">${formatUSD(item.price)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:10.5px;text-align:right">${formatUSD((Number(item.qty) || 0) * (Number(item.price) || 0))}</td></tr>`).join('')}
                         </tbody>
                     </table>
                     <div style="display:flex;justify-content:flex-end;margin-top:8px">
                         <div style="min-width:150px;font-size:10.5px;color:#475569">
                             <div style="display:flex;justify-content:space-between"><span>Subtotal</span><span>${formatUSD(totals.subtotal)}</span></div>
                             <div style="display:flex;justify-content:space-between"><span>ITBMS 7%</span><span>${formatUSD(totals.itbms)}</span></div>
-                            ${showMargin ? `<div style="display:flex;justify-content:space-between;color:#047857"><span>Ganancia (${totals.marginPercent}%)</span><span>${formatUSD(totals.marginAmount)}</span></div>` : ''}
+                            ${showMargin ? `<div style="display:flex;justify-content:space-between;color:#047857"><span>Ganancia estimada</span><span>${formatUSD(totals.marginAmount)}</span></div>` : ''}
                             <div style="display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px;font-size:13.5px;font-weight:800;color:#0f172a"><span>Total</span><span>${formatUSD(totals.total)}</span></div>
                         </div>
                     </div>
@@ -6811,7 +6884,7 @@
                 validUntil: document.getElementById('quotation-valid-until').value,
                 notes: document.getElementById('quotation-notes').value.trim(),
                 items,
-                marginPercent: totals.marginPercent,
+                marginTiers: quotationMarginTiers.map(tier => ({ ...tier })),
                 showMargin: document.getElementById('quotation-show-margin').checked,
                 applyItbms: document.getElementById('quotation-itbms').checked,
                 orientation: quotationOrientation,
@@ -6915,7 +6988,11 @@
             const subtotal = items.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.price) || 0), 0);
             const itbms = quote.applyItbms === false ? 0 : subtotal * 0.07;
             const total = subtotal + itbms;
-            const marginAmount = subtotal * (Number(quote.marginPercent) || 0) / 100;
+            const tiers = Array.isArray(quote.marginTiers) ? quote.marginTiers : [];
+            const marginAmount = items.reduce((sum, item) => {
+                const line = (Number(item.qty) || 0) * (Number(item.price) || 0);
+                return sum + line * marginForPrice(item.price, tiers) / 100;
+            }, 0);
             const issuerName = document.getElementById('issuer-name').value.trim() || 'Vendors, S.A.';
             const issuerDetails = [document.getElementById('issuer-ruc').value.trim(), document.getElementById('issuer-dv').value.trim(), document.getElementById('issuer-email').value.trim(), document.getElementById('issuer-phone').value.trim(), document.getElementById('issuer-address').value.trim()].filter(Boolean).map(escapeHtml);
             area.innerHTML = `
@@ -6939,7 +7016,7 @@
                     <div style="display:flex;justify-content:flex-end;margin-top:8px"><div style="min-width:220px">
                         <div style="display:flex;justify-content:space-between;font-size:11px"><span>Subtotal</span><span>${formatUSD(subtotal)}</span></div>
                         <div style="display:flex;justify-content:space-between;font-size:11px"><span>ITBMS 7%</span><span>${formatUSD(itbms)}</span></div>
-                        ${quote.showMargin ? `<div style="display:flex;justify-content:space-between;font-size:11px;color:#047857"><span>Ganancia (${Number(quote.marginPercent) || 0}%)</span><span>${formatUSD(marginAmount)}</span></div>` : ''}
+                        ${quote.showMargin ? `<div style="display:flex;justify-content:space-between;font-size:11px;color:#047857"><span>Ganancia estimada</span><span>${formatUSD(marginAmount)}</span></div>` : ''}
                         <div style="display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px;font-weight:800"><span>Total</span><span>${formatUSD(total)} USD</span></div>
                     </div></div>
                     ${quote.notes ? `<h3>Notas</h3><p style="margin:0;color:#475569">${escapeHtml(quote.notes)}</p>` : ''}
