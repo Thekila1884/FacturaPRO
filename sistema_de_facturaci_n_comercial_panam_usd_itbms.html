@@ -1446,23 +1446,67 @@
                         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Cotizaciones</h1>
                         <p class="mt-2 text-sm text-slate-500">Prepara propuestas para tus clientes, imprímelas o conviértelas en factura.</p>
                     </div>
-                    <button type="button" id="quotation-new-button" onclick="toggleQuotationForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nueva cotización</button>
+                    <button type="button" onclick="openQuotationForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nueva cotización</button>
                 </div>
             </div>
 
-            <form id="quotation-form" onsubmit="saveQuotation(event)" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h2 class="text-base font-bold text-slate-900">Datos de la cotización</h2>
-                <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <label class="text-xs font-semibold text-slate-600">Cliente *<input id="quotation-client" maxlength="200" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Correo del cliente<input id="quotation-email" type="email" maxlength="254" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Válida hasta<input id="quotation-valid-until" type="date" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Descripción / servicio *<input id="quotation-description" maxlength="300" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Monto (USD) *<input id="quotation-amount" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-3">Notas<textarea id="quotation-notes" rows="2" maxlength="1000" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></textarea></label>
-                </div>
-                <div class="mt-4 flex flex-wrap justify-end gap-2">
-                    <button type="button" onclick="toggleQuotationForm(false)" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
-                    <button type="submit" id="quotation-form-submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">Guardar cotización</button>
+            <form id="quotation-form" onsubmit="saveQuotation(event)" class="register-overlay hidden">
+                <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 id="quotation-form-title" class="text-lg font-bold text-slate-900">Nueva cotización</h2>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-semibold text-slate-500">Formato:</span>
+                            <button type="button" id="quotation-orientation-portrait" onclick="setQuotationOrientation('portrait')" class="rounded-lg border px-3 py-1.5 text-xs font-semibold">Vertical</button>
+                            <button type="button" id="quotation-orientation-landscape" onclick="setQuotationOrientation('landscape')" class="rounded-lg border px-3 py-1.5 text-xs font-semibold">Horizontal</button>
+                        </div>
+                    </div>
+                    <div class="mt-4 grid gap-5 lg:grid-cols-2">
+                        <div class="space-y-3">
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <label class="text-xs font-semibold text-slate-600">Cliente existente
+                                    <select id="quotation-client-select" onchange="selectQuotationClient(this.value)" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"><option value="">Selecciona un cliente</option></select>
+                                </label>
+                                <label class="text-xs font-semibold text-slate-600">Cliente *
+                                    <input id="quotation-client" maxlength="200" oninput="renderQuotationPreview()" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                                </label>
+                                <label class="text-xs font-semibold text-slate-600">Correo
+                                    <input id="quotation-email" type="email" maxlength="254" oninput="renderQuotationPreview()" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                                </label>
+                                <label class="text-xs font-semibold text-slate-600">Válida hasta
+                                    <input id="quotation-valid-until" type="date" oninput="renderQuotationPreview()" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                                </label>
+                            </div>
+                            <div class="rounded-xl border border-slate-200 p-3">
+                                <div class="flex items-center justify-between">
+                                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Líneas</p>
+                                    <button type="button" onclick="addQuotationItem()" class="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">+ Agregar línea</button>
+                                </div>
+                                <div id="quotation-items" class="mt-2 space-y-2"></div>
+                            </div>
+                            <div class="grid gap-3 sm:grid-cols-3">
+                                <label class="text-xs font-semibold text-slate-600">Margen de ganancia (%)
+                                    <input id="quotation-margin" type="number" min="0" max="1000" step="0.01" value="0" oninput="renderQuotationPreview()" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                                </label>
+                                <label class="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                                    <input id="quotation-show-margin" type="checkbox" onchange="renderQuotationPreview()" class="h-4 w-4 rounded border-slate-300 text-emerald-600"> Mostrar margen
+                                </label>
+                                <label class="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                                    <input id="quotation-itbms" type="checkbox" checked onchange="renderQuotationPreview()" class="h-4 w-4 rounded border-slate-300 text-emerald-600"> Aplicar ITBMS 7%
+                                </label>
+                            </div>
+                            <label class="block text-xs font-semibold text-slate-600">Notas
+                                <textarea id="quotation-notes" rows="2" maxlength="1000" oninput="renderQuotationPreview()" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></textarea>
+                            </label>
+                        </div>
+                        <div>
+                            <p class="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">Vista previa del documento</p>
+                            <div id="quotation-preview" class="mx-auto"></div>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex flex-wrap justify-end gap-2">
+                        <button type="button" onclick="closeQuotationForm()" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                        <button type="submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">Guardar cotización</button>
+                    </div>
                 </div>
             </form>
 
@@ -6573,6 +6617,8 @@
 
         let savedQuotations = [];
         let editingQuotationId = null;
+        let quotationItems = [];
+        let quotationOrientation = 'portrait';
 
         function quotationStorageKey() {
             return `facturapro-quotations:${currentCompany?.id || 'empresa'}`;
@@ -6593,79 +6639,181 @@
             } catch (error) { /* sin almacenamiento */ }
         }
 
-        function toggleQuotationForm(force) {
-            const form = document.getElementById('quotation-form');
-            const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
-            form.classList.toggle('hidden', !show);
-            if (show) document.getElementById('quotation-client').focus();
+        function quotationTotals(items) {
+            const subtotal = items.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.price) || 0), 0);
+            const applyItbms = document.getElementById('quotation-itbms')?.checked !== false;
+            const itbms = applyItbms ? subtotal * 0.07 : 0;
+            const marginPercent = Number(document.getElementById('quotation-margin')?.value) || 0;
+            const marginAmount = subtotal * marginPercent / 100;
+            return { subtotal, itbms, total: subtotal + itbms, marginPercent, marginAmount };
         }
 
-        function resetQuotationForm() {
+        function openQuotationForm(id = null) {
+            editingQuotationId = id;
+            const quote = id ? savedQuotations.find(item => item.id === id) : null;
+            quotationItems = quote?.items?.length
+                ? quote.items.map(item => ({ ...item }))
+                : [{ id: Date.now(), description: '', qty: 1, price: 0 }];
+            quotationOrientation = quote?.orientation || 'portrait';
+            document.getElementById('quotation-form-title').textContent = quote ? 'Editar cotización' : 'Nueva cotización';
+            document.getElementById('quotation-client').value = quote?.client || '';
+            document.getElementById('quotation-email').value = quote?.email || '';
+            document.getElementById('quotation-valid-until').value = quote?.validUntil || '';
+            document.getElementById('quotation-notes').value = quote?.notes || '';
+            document.getElementById('quotation-margin').value = quote?.marginPercent ?? 0;
+            document.getElementById('quotation-show-margin').checked = quote?.showMargin === true;
+            document.getElementById('quotation-itbms').checked = quote?.applyItbms !== false;
+            const clientSelect = document.getElementById('quotation-client-select');
+            clientSelect.replaceChildren(new Option('Selecciona un cliente', ''));
+            savedClients.forEach(client => clientSelect.appendChild(new Option(client.name, client.id)));
+            clientSelect.value = '';
+            document.getElementById('quotation-form').classList.remove('hidden');
+            renderQuotationItems();
+            renderQuotationPreview();
+        }
+
+        function closeQuotationForm() {
             editingQuotationId = null;
-            document.getElementById('quotation-form').reset();
-            document.getElementById('quotation-form-submit').textContent = 'Guardar cotización';
             document.getElementById('quotation-form').classList.add('hidden');
         }
 
-        function renderQuotations() {
-            if (!savedQuotations.length) loadQuotations();
-            const tbody = document.getElementById('quotations-tbody');
-            if (!tbody) return;
-            document.getElementById('quotations-count').textContent = `${savedQuotations.length} cotización(es)`;
-            document.getElementById('quotations-empty').classList.toggle('hidden', savedQuotations.length > 0);
-            tbody.innerHTML = savedQuotations.map(quote => `
-                <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(quote.client)}</div><div class="text-xs text-slate-500">${escapeHtml(quote.description)}</div></td>
-                    <td class="px-4 py-3 font-bold text-slate-800">${formatUSD(quote.amount)}</td>
-                    <td class="px-4 py-3 text-xs text-slate-500">${quote.validUntil ? formatDateReadable(quote.validUntil) : '—'}</td>
-                    <td class="px-4 py-3 text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">
-                        <button type="button" onclick="printQuotation('${quote.id}')" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">PDF</button>
-                        <button type="button" onclick="editQuotation('${quote.id}')" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Editar</button>
-                        <button type="button" onclick="convertQuotationToInvoice('${quote.id}')" class="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600">Facturar</button>
-                        <button type="button" onclick="deleteQuotation('${quote.id}')" class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">Eliminar</button>
-                    </div></td>
-                </tr>`).join('');
-            lucide.createIcons();
+        function selectQuotationClient(clientId) {
+            const client = savedClients.find(item => item.id === clientId);
+            if (!client) return;
+            document.getElementById('quotation-client').value = client.name || '';
+            document.getElementById('quotation-email').value = client.email || '';
+            renderQuotationPreview();
+        }
+
+        function addQuotationItem() {
+            quotationItems.push({ id: Date.now(), description: '', qty: 1, price: 0 });
+            renderQuotationItems();
+            renderQuotationPreview();
+        }
+
+        function removeQuotationItem(index) {
+            if (quotationItems.length === 1) {
+                showToast('La cotización necesita al menos una línea.', 'error');
+                return;
+            }
+            quotationItems.splice(index, 1);
+            renderQuotationItems();
+            renderQuotationPreview();
+        }
+
+        function updateQuotationItem(index, field, value) {
+            if (!quotationItems[index]) return;
+            quotationItems[index][field] = field === 'description' ? value : Number(value) || 0;
+            renderQuotationPreview();
+        }
+
+        function renderQuotationItems() {
+            const container = document.getElementById('quotation-items');
+            if (!container) return;
+            container.innerHTML = quotationItems.map((item, index) => `
+                <div class="grid items-center gap-2 rounded-lg border border-slate-200 p-2 sm:grid-cols-12">
+                    <input class="rounded border border-slate-300 p-1.5 text-xs sm:col-span-6" placeholder="Descripción" value="${escapeHtml(item.description)}" oninput="updateQuotationItem(${index}, 'description', this.value)">
+                    <input type="number" min="0.01" step="any" aria-label="Cantidad" class="rounded border border-slate-300 p-1.5 text-xs sm:col-span-2" value="${item.qty}" oninput="updateQuotationItem(${index}, 'qty', this.value)">
+                    <input type="number" min="0" step="0.01" aria-label="Precio unitario" class="rounded border border-slate-300 p-1.5 text-xs sm:col-span-3" value="${item.price}" oninput="updateQuotationItem(${index}, 'price', this.value)">
+                    <button type="button" onclick="removeQuotationItem(${index})" aria-label="Eliminar línea" class="text-rose-600 sm:col-span-1">✕</button>
+                </div>`).join('');
+        }
+
+        function setQuotationOrientation(orientation) {
+            quotationOrientation = orientation === 'landscape' ? 'landscape' : 'portrait';
+            renderQuotationPreview();
+        }
+
+        function renderQuotationPreview() {
+            const container = document.getElementById('quotation-preview');
+            if (!container) return;
+            const items = quotationItems.filter(item => String(item.description || '').trim() || Number(item.price) > 0);
+            const totals = quotationTotals(quotationItems);
+            const showMargin = document.getElementById('quotation-show-margin')?.checked === true;
+            const client = document.getElementById('quotation-client')?.value.trim() || 'Nombre del cliente';
+            const email = document.getElementById('quotation-email')?.value.trim() || '';
+            const validUntil = document.getElementById('quotation-valid-until')?.value || '';
+            const notes = document.getElementById('quotation-notes')?.value.trim() || '';
+            const landscape = quotationOrientation === 'landscape';
+            const portraitActive = 'rounded-lg border border-emerald-600 bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white';
+            const inactive = 'rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600';
+            const portraitButton = document.getElementById('quotation-orientation-portrait');
+            const landscapeButton = document.getElementById('quotation-orientation-landscape');
+            if (portraitButton) portraitButton.className = landscape ? inactive : portraitActive;
+            if (landscapeButton) landscapeButton.className = landscape ? portraitActive : inactive;
+
+            container.innerHTML = `
+                <div style="width:100%;max-width:${landscape ? '100%' : '360px'};aspect-ratio:${landscape ? '297 / 210' : '210 / 297'};overflow:auto;border-radius:10px;border:1px solid #dbe3ec;background:#ffffff;color:#0f172a;padding:${landscape ? '18px 22px' : '22px 20px'};font-family:Inter,Arial,sans-serif;box-shadow:0 18px 40px rgba(2,6,23,.35)">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;border-bottom:2px solid #047857;padding-bottom:8px">
+                        <div style="display:flex;align-items:center;gap:7px"><span style="display:grid;width:24px;height:24px;place-items:center;border-radius:6px;background:#047857;color:#fff;font-size:11px;font-weight:800">F</span><div><strong style="font-size:11px">FacturaPro</strong><div style="color:#64748b;font-size:6.5px">Cotización comercial · Panamá · USD</div></div></div>
+                        <div style="text-align:right"><div style="color:#94a3b8;font-size:6.5px;font-weight:800;letter-spacing:.6px">COTIZACIÓN</div><div style="font-size:8px;font-weight:700">${escapeHtml(editingQuotationId || 'Nueva')}</div></div>
+                    </div>
+                    <div style="display:flex;justify-content:space-between;gap:10px;margin-top:9px;font-size:7px;color:#475569">
+                        <div><div style="color:#94a3b8;font-size:6px;font-weight:800">CLIENTE</div><strong style="font-size:8px;color:#0f172a">${escapeHtml(client)}</strong>${email ? `<div>${escapeHtml(email)}</div>` : ''}</div>
+                        <div style="text-align:right"><div><b>Válida hasta:</b> ${validUntil ? formatDateReadable(validUntil) : 'Sin límite'}</div><div><b>Fecha:</b> ${formatDateReadable(new Date().toISOString().slice(0, 10))}</div></div>
+                    </div>
+                    <table style="width:100%;border-collapse:collapse;margin-top:10px">
+                        <thead><tr><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:6px;text-align:left;text-transform:uppercase">Descripción</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:6px;text-align:center">Cant.</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:6px;text-align:right">Precio</th><th style="padding:4px 3px;background:#ecfdf5;color:#047857;font-size:6px;text-align:right">Total</th></tr></thead>
+                        <tbody>${items.length === 0
+                            ? '<tr><td colspan="4" style="padding:10px 3px;text-align:center;color:#94a3b8;font-size:7px">Agrega líneas para ver la vista previa</td></tr>'
+                            : items.map(item => `<tr><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:7px">${escapeHtml(item.description)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:7px;text-align:center">${Number(item.qty) || 0}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:7px;text-align:right">${formatUSD(item.price)}</td><td style="padding:4px 3px;border-bottom:1px solid #eef2f6;font-size:7px;text-align:right">${formatUSD((Number(item.qty) || 0) * (Number(item.price) || 0))}</td></tr>`).join('')}
+                        </tbody>
+                    </table>
+                    <div style="display:flex;justify-content:flex-end;margin-top:8px">
+                        <div style="min-width:150px;font-size:7px;color:#475569">
+                            <div style="display:flex;justify-content:space-between"><span>Subtotal</span><span>${formatUSD(totals.subtotal)}</span></div>
+                            <div style="display:flex;justify-content:space-between"><span>ITBMS 7%</span><span>${formatUSD(totals.itbms)}</span></div>
+                            ${showMargin ? `<div style="display:flex;justify-content:space-between;color:#047857"><span>Ganancia (${totals.marginPercent}%)</span><span>${formatUSD(totals.marginAmount)}</span></div>` : ''}
+                            <div style="display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px;font-size:9px;font-weight:800;color:#0f172a"><span>Total</span><span>${formatUSD(totals.total)}</span></div>
+                        </div>
+                    </div>
+                    ${notes ? `<div style="margin-top:10px;border-left:2px solid #10b981;padding-left:6px;font-size:6.5px;color:#475569"><b>Notas:</b> ${escapeHtml(notes)}</div>` : ''}
+                    <div style="margin-top:14px;border-top:1px solid #e2e8f0;padding-top:6px;color:#94a3b8;font-size:6px;display:flex;justify-content:space-between"><span>By Vendors, S.A.</span><span>vendedores.site</span></div>
+                </div>`;
         }
 
         function saveQuotation(event) {
             event.preventDefault();
+            const items = quotationItems
+                .map(item => ({
+                    id: item.id || Date.now(),
+                    description: String(item.description || '').trim(),
+                    qty: Number(item.qty) || 0,
+                    price: Number(item.price) || 0
+                }))
+                .filter(item => item.description && item.qty > 0);
+            const client = document.getElementById('quotation-client').value.trim();
+            if (!client || items.length === 0) {
+                showToast('Selecciona o escribe el cliente y agrega al menos una línea válida.', 'error');
+                return;
+            }
+            const totals = quotationTotals(quotationItems);
             const quote = {
                 id: editingQuotationId || `quo-${Date.now()}`,
-                client: document.getElementById('quotation-client').value.trim(),
+                client,
                 email: document.getElementById('quotation-email').value.trim(),
-                description: document.getElementById('quotation-description').value.trim(),
-                amount: Number(document.getElementById('quotation-amount').value),
                 validUntil: document.getElementById('quotation-valid-until').value,
                 notes: document.getElementById('quotation-notes').value.trim(),
+                items,
+                marginPercent: totals.marginPercent,
+                showMargin: document.getElementById('quotation-show-margin').checked,
+                applyItbms: document.getElementById('quotation-itbms').checked,
+                orientation: quotationOrientation,
+                total: totals.total,
                 createdAt: editingQuotationId
                     ? (savedQuotations.find(item => item.id === editingQuotationId)?.createdAt || new Date().toISOString())
                     : new Date().toISOString()
             };
-            if (!quote.client || !quote.description || !(quote.amount > 0)) {
-                showToast('Completa el cliente, la descripción y un monto válido.', 'error');
-                return;
-            }
             const index = savedQuotations.findIndex(item => item.id === quote.id);
             if (index >= 0) savedQuotations[index] = quote; else savedQuotations.unshift(quote);
             persistQuotations();
-            resetQuotationForm();
+            closeQuotationForm();
             renderQuotations();
             showToast('Cotización guardada.', 'success');
         }
 
         function editQuotation(id) {
-            const quote = savedQuotations.find(item => item.id === id);
-            if (!quote) return;
-            editingQuotationId = id;
-            document.getElementById('quotation-client').value = quote.client;
-            document.getElementById('quotation-email').value = quote.email || '';
-            document.getElementById('quotation-description').value = quote.description;
-            document.getElementById('quotation-amount').value = quote.amount;
-            document.getElementById('quotation-valid-until').value = quote.validUntil || '';
-            document.getElementById('quotation-notes').value = quote.notes || '';
-            document.getElementById('quotation-form-submit').textContent = 'Guardar cambios';
-            toggleQuotationForm(true);
+            if (savedQuotations.some(item => item.id === id)) openQuotationForm(id);
         }
 
         function deleteQuotation(id) {
@@ -6682,11 +6830,32 @@
             switchTab('editor');
             document.getElementById('client-name').value = quote.client;
             document.getElementById('client-email').value = quote.email || '';
-            invoiceItems = [{ id: Date.now(), qty: 1, description: quote.description, price: quote.amount, itbms: true }];
+            invoiceItems = (quote.items || []).map(item => ({ id: Date.now() + Math.random(), qty: item.qty, description: item.description, price: item.price, itbms: quote.applyItbms !== false }));
             document.getElementById('inv-notes').value = quote.notes || '';
             renderItemsEditor();
             updatePreview();
             showToast('Cotización cargada en el generador de facturas.', 'success');
+        }
+
+        function renderQuotations() {
+            if (!savedQuotations.length) loadQuotations();
+            const tbody = document.getElementById('quotations-tbody');
+            if (!tbody) return;
+            document.getElementById('quotations-count').textContent = `${savedQuotations.length} cotización(es)`;
+            document.getElementById('quotations-empty').classList.toggle('hidden', savedQuotations.length > 0);
+            tbody.innerHTML = savedQuotations.map(quote => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(quote.client)}</div><div class="text-xs text-slate-500">${escapeHtml(quote.items?.[0]?.description || '')}${(quote.items?.length || 0) > 1 ? ` +${quote.items.length - 1}` : ''}</div></td>
+                    <td class="px-4 py-3 font-bold text-slate-800">${formatUSD(quote.total ?? 0)}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">${quote.validUntil ? formatDateReadable(quote.validUntil) : '—'}</td>
+                    <td class="px-4 py-3 text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">
+                        <button type="button" onclick="printQuotation('${quote.id}')" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">PDF</button>
+                        <button type="button" onclick="editQuotation('${quote.id}')" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Editar</button>
+                        <button type="button" onclick="convertQuotationToInvoice('${quote.id}')" class="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600">Facturar</button>
+                        <button type="button" onclick="deleteQuotation('${quote.id}')" class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">Eliminar</button>
+                    </div></td>
+                </tr>`).join('');
+            lucide.createIcons();
         }
 
         function printQuotation(id) {
@@ -6694,14 +6863,13 @@
             if (!quote) return;
             const area = document.getElementById('contract-print-area');
             if (!area) return;
+            const items = quote.items || [];
+            const subtotal = items.reduce((sum, item) => sum + (Number(item.qty) || 0) * (Number(item.price) || 0), 0);
+            const itbms = quote.applyItbms === false ? 0 : subtotal * 0.07;
+            const total = subtotal + itbms;
+            const marginAmount = subtotal * (Number(quote.marginPercent) || 0) / 100;
             const issuerName = document.getElementById('issuer-name').value.trim() || 'Vendors, S.A.';
-            const issuerDetails = [
-                document.getElementById('issuer-ruc').value.trim(),
-                document.getElementById('issuer-dv').value.trim(),
-                document.getElementById('issuer-email').value.trim(),
-                document.getElementById('issuer-phone').value.trim(),
-                document.getElementById('issuer-address').value.trim()
-            ].filter(Boolean).map(escapeHtml);
+            const issuerDetails = [document.getElementById('issuer-ruc').value.trim(), document.getElementById('issuer-dv').value.trim(), document.getElementById('issuer-email').value.trim(), document.getElementById('issuer-phone').value.trim(), document.getElementById('issuer-address').value.trim()].filter(Boolean).map(escapeHtml);
             area.innerHTML = `
                 <div class="contract-doc">
                     <header class="doc-head">
@@ -6714,19 +6882,32 @@
                     </section>
                     <section class="doc-parties">
                         <div><small>CLIENTE</small><strong>${escapeHtml(quote.client)}</strong>${quote.email ? `<p>${escapeHtml(quote.email)}</p>` : ''}</div>
-                        <div><small>SERVICIO / CONCEPTO</small><strong>${escapeHtml(quote.description)}</strong></div>
+                        <div><small>CONDICIONES</small><strong>${quote.applyItbms === false ? 'Precios sin ITBMS' : 'ITBMS 7% incluido en el total'}</strong></div>
                     </section>
                     <table class="doc-table">
-                        <thead><tr><th>Concepto</th><th>Monto</th></tr></thead>
-                        <tbody><tr><td>${escapeHtml(quote.description)}</td><td>${formatUSD(quote.amount)}</td></tr></tbody>
+                        <thead><tr><th>Descripción</th><th>Cant.</th><th>Precio</th><th>Total</th></tr></thead>
+                        <tbody>${items.map(item => `<tr><td>${escapeHtml(item.description)}</td><td>${Number(item.qty) || 0}</td><td>${formatUSD(item.price)}</td><td>${formatUSD((Number(item.qty) || 0) * (Number(item.price) || 0))}</td></tr>`).join('')}</tbody>
                     </table>
-                    <div class="doc-total"><span>Total</span><span>${formatUSD(quote.amount)} USD</span></div>
+                    <div style="display:flex;justify-content:flex-end;margin-top:8px"><div style="min-width:220px">
+                        <div style="display:flex;justify-content:space-between;font-size:11px"><span>Subtotal</span><span>${formatUSD(subtotal)}</span></div>
+                        <div style="display:flex;justify-content:space-between;font-size:11px"><span>ITBMS 7%</span><span>${formatUSD(itbms)}</span></div>
+                        ${quote.showMargin ? `<div style="display:flex;justify-content:space-between;font-size:11px;color:#047857"><span>Ganancia (${Number(quote.marginPercent) || 0}%)</span><span>${formatUSD(marginAmount)}</span></div>` : ''}
+                        <div style="display:flex;justify-content:space-between;border-top:1px solid #cbd5e1;margin-top:4px;padding-top:4px;font-weight:800"><span>Total</span><span>${formatUSD(total)} USD</span></div>
+                    </div></div>
                     ${quote.notes ? `<h3>Notas</h3><p style="margin:0;color:#475569">${escapeHtml(quote.notes)}</p>` : ''}
                     <p class="doc-note">Esta cotización es una propuesta de precio y no constituye una factura. Los montos pueden variar después de la fecha de validez.</p>
                     <footer class="doc-foot"><span>By Vendors, S.A.</span><span>vendedores.site</span><span>Documento generado por FacturaPro.</span></footer>
                 </div>`;
+            const orientationStyle = document.createElement('style');
+            orientationStyle.id = 'quotation-print-orientation';
+            orientationStyle.textContent = `@media print { @page { size: A4 ${quote.orientation === 'landscape' ? 'landscape' : 'portrait'}; } }`;
+            document.head.appendChild(orientationStyle);
             document.body.classList.add('printing-contract');
-            const cleanup = () => { document.body.classList.remove('printing-contract'); window.removeEventListener('afterprint', cleanup); };
+            const cleanup = () => {
+                document.body.classList.remove('printing-contract');
+                document.getElementById('quotation-print-orientation')?.remove();
+                window.removeEventListener('afterprint', cleanup);
+            };
             window.addEventListener('afterprint', cleanup);
             window.print();
             setTimeout(cleanup, 2000);
