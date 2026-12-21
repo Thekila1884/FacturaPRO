@@ -1525,12 +1525,30 @@
             <form id="payable-form" onsubmit="savePayableForm(event)" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h2 class="text-base font-bold text-slate-900">Registrar pago</h2>
                 <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <label class="text-xs font-semibold text-slate-600">Proveedor / beneficiario *<input id="payable-provider" maxlength="200" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Proveedor / beneficiario *
+                        <input id="payable-provider" list="payable-provider-options" maxlength="200" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                        <datalist id="payable-provider-options"></datalist>
+                    </label>
                     <label class="text-xs font-semibold text-slate-600">Concepto *<input id="payable-concept" maxlength="300" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Monto (USD) *<input id="payable-amount" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
                     <label class="text-xs font-semibold text-slate-600">Vence<input id="payable-due-date" type="date" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
-                    <label class="text-xs font-semibold text-slate-600">Cómo se paga<input id="payable-method" maxlength="100" placeholder="Transferencia, Yappy, efectivo…" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Cómo se paga
+                        <select id="payable-method" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
+                            <option value="">No especificado</option>
+                            <option>Contado</option>
+                            <option>Transferencia Bancaria (ACH)</option>
+                            <option>Yappy Comercial</option>
+                            <option>Efectivo</option>
+                            <option>Tarjeta de Crédito / Débito</option>
+                            <option>Crédito 15 días</option>
+                            <option>Crédito 30 días</option>
+                        </select>
+                    </label>
                     <label class="text-xs font-semibold text-slate-600">Notas<input id="payable-notes" maxlength="500" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-3">Adjunto (factura, recibo u otro · PDF o imagen, máx. 1.5 MB)
+                        <input id="payable-attachment" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" class="mt-1 w-full text-xs text-slate-500">
+                        <span id="payable-attachment-current" class="mt-1 block text-[10px] text-slate-400"></span>
+                    </label>
                 </div>
                 <div class="mt-4 flex flex-wrap justify-end gap-2">
                     <button type="button" onclick="togglePayableForm(false)" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
@@ -6888,13 +6906,39 @@
             const form = document.getElementById('payable-form');
             const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
             form.classList.toggle('hidden', !show);
-            if (show) document.getElementById('payable-provider').focus();
+            form.classList.toggle('register-overlay', show);
+            if (show) {
+                renderPayableProviderOptions();
+                document.getElementById('payable-provider').focus();
+            }
+        }
+
+        function renderPayableProviderOptions() {
+            const options = document.getElementById('payable-provider-options');
+            if (!options) return;
+            const names = [...new Set([
+                ...savedPayables.map(item => item.provider).filter(Boolean),
+                ...savedClients.map(client => client.name).filter(Boolean)
+            ])].sort((a, b) => a.localeCompare(b, 'es'));
+            options.innerHTML = names.map(name => `<option value="${escapeHtml(name)}"></option>`).join('');
+        }
+
+        function fileToBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
         }
 
         function resetPayableForm() {
             editingPayableId = null;
-            document.getElementById('payable-form').reset();
-            document.getElementById('payable-form').classList.add('hidden');
+            const form = document.getElementById('payable-form');
+            form.reset();
+            form.classList.add('hidden');
+            form.classList.remove('register-overlay');
+            document.getElementById('payable-attachment-current').textContent = '';
         }
 
         async function persistPayables() {
@@ -6915,6 +6959,14 @@
                 return;
             }
             const existing = editingPayableId ? savedPayables.find(item => item.id === editingPayableId) : null;
+            const attachmentInput = document.getElementById('payable-attachment');
+            const attachmentFile = attachmentInput?.files?.[0] || null;
+            let attachment = existing?.attachment || null;
+            if (attachmentFile) {
+                if (attachmentFile.size > 1_500_000) { showToast('El adjunto supera 1.5 MB.', 'error'); return; }
+                if (!['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(attachmentFile.type)) { showToast('Solo se aceptan PDF, PNG, JPG o WEBP.', 'error'); return; }
+                attachment = { fileName: attachmentFile.name, contentType: attachmentFile.type, contentBase64: await fileToBase64(attachmentFile) };
+            }
             const payable = {
                 id: existing?.id || `pay-${Date.now()}`,
                 provider,
@@ -6925,7 +6977,8 @@
                 notes: document.getElementById('payable-notes').value.trim(),
                 status: existing?.status || 'Pendiente',
                 paidAt: existing?.paidAt || '',
-                createdAt: existing?.createdAt || new Date().toISOString()
+                createdAt: existing?.createdAt || new Date().toISOString(),
+                attachment
             };
             const index = savedPayables.findIndex(item => item.id === payable.id);
             if (index >= 0) savedPayables[index] = payable; else savedPayables.unshift(payable);
@@ -6949,6 +7002,7 @@
             document.getElementById('payable-due-date').value = payable.dueDate || '';
             document.getElementById('payable-method').value = payable.method || '';
             document.getElementById('payable-notes').value = payable.notes || '';
+            document.getElementById('payable-attachment-current').textContent = payable.attachment?.fileName ? `Adjunto actual: ${payable.attachment.fileName}` : '';
             togglePayableForm(true);
         }
 
@@ -6985,7 +7039,7 @@
             if (empty) empty.classList.toggle('hidden', rows.length > 0);
             tbody.innerHTML = rows.map(item => `
                 <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div></td>
+                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div>${item.attachment?.fileName ? `<button type="button" onclick="downloadPayableAttachment('${item.id}')" class="mt-1 rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Ver adjunto</button>` : ''}</td>
                     <td class="px-4 py-3 font-bold text-slate-800">${formatUSD(item.amount)}</td>
                     <td class="px-4 py-3 text-xs ${item.status === 'Pendiente' && item.dueDate && item.dueDate < today ? 'font-bold text-rose-600' : 'text-slate-500'}">${item.dueDate ? formatDateReadable(item.dueDate) : '—'}</td>
                     <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(item.method || '—')}</td>
@@ -6996,6 +7050,18 @@
                         <button type="button" onclick="deletePayable('${item.id}')" class="rounded border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50">Eliminar</button>
                     </div></td>
                 </tr>`).join('');
+        }
+
+        function downloadPayableAttachment(id) {
+            const payable = savedPayables.find(item => item.id === id);
+            if (!payable?.attachment?.contentBase64) { showToast('Este pago no tiene adjunto.', 'error'); return; }
+            const binary = atob(payable.attachment.contentBase64);
+            const bytes = new Uint8Array(binary.length);
+            for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
+            const blob = new Blob([bytes], { type: payable.attachment.contentType || 'application/octet-stream' });
+            const objectUrl = URL.createObjectURL(blob);
+            window.open(objectUrl, '_blank', 'noopener');
+            setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
         }
 
         function exportPayablesCsv() {
@@ -7383,7 +7449,7 @@
                 team: document.getElementById('tab-btn-team'),
                 improvements: document.getElementById('tab-btn-improvements')
             };
-            ['client-catalog-form', 'contract-form'].forEach(id => {
+            ['client-catalog-form', 'contract-form', 'payable-form'].forEach(id => {
                 const form = document.getElementById(id);
                 if (!form) return;
                 form.classList.add('hidden');

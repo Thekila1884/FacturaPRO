@@ -499,7 +499,18 @@ function validatePayables(input) {
         const dueDate = typeof item.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.dueDate) ? item.dueDate : '';
         const status = ['Pendiente', 'Pagada', 'Anulada'].includes(item.status) ? item.status : 'Pendiente';
         const paidAt = status === 'Pagada' && typeof item.paidAt === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(item.paidAt) ? item.paidAt : '';
+        let attachment = null;
+        if (item.attachment && typeof item.attachment === 'object') {
+            const fileName = typeof item.attachment.fileName === 'string' ? item.attachment.fileName.slice(0, 255) : '';
+            const contentType = ['application/pdf', 'image/png', 'image/jpeg', 'image/webp'].includes(item.attachment.contentType) ? item.attachment.contentType : '';
+            const contentBase64 = typeof item.attachment.contentBase64 === 'string' ? item.attachment.contentBase64 : '';
+            if (!fileName || !contentType || !contentBase64 || Buffer.byteLength(contentBase64, 'base64') > 1_500_000) {
+                fail('El adjunto de un pago no es válido (máximo 1.5 MB).');
+            }
+            attachment = { fileName, contentType, contentBase64 };
+        }
         return {
+            attachment,
             id,
             provider,
             concept,
