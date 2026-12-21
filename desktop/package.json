@@ -7,7 +7,8 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder",
-    "test": "node --experimental-sqlite --test"
+    "test": "node --experimental-sqlite --test",
+    "start:linux": "electron . --no-sandbox"
   },
   "devDependencies": {
     "electron": "^33.0.0",
@@ -35,5 +36,6 @@
     "directories": {
       "output": "dist"
     }
-  }
+  },
+  "author": "Vendors, S.A."
 }
