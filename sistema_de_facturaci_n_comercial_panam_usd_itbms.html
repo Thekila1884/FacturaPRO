@@ -645,6 +645,10 @@
                     <i data-lucide="calendar-clock" class="h-4 w-4"></i>
                     <span>Por cobrar</span>
                 </button>
+                <button id="tab-btn-quotations" onclick="switchTab('quotations')" class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="file-text" class="h-4 w-4"></i>
+                    <span>Cotizaciones</span>
+                </button>
             </div>
             <p class="px-3 pb-1 pt-5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administración</p>
             <div class="space-y-1">
@@ -1434,6 +1438,45 @@
                 </div>
             </section>
         </div>
+
+        <section id="quotations-view" class="hidden space-y-6">
+            <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Cotizaciones</h1>
+                        <p class="mt-2 text-sm text-slate-500">Prepara propuestas para tus clientes, imprímelas o conviértelas en factura.</p>
+                    </div>
+                    <button type="button" id="quotation-new-button" onclick="toggleQuotationForm()" class="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600"><i data-lucide="plus" class="h-4 w-4"></i> Nueva cotización</button>
+                </div>
+            </div>
+
+            <form id="quotation-form" onsubmit="saveQuotation(event)" class="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <h2 class="text-base font-bold text-slate-900">Datos de la cotización</h2>
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <label class="text-xs font-semibold text-slate-600">Cliente *<input id="quotation-client" maxlength="200" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Correo del cliente<input id="quotation-email" type="email" maxlength="254" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Válida hasta<input id="quotation-valid-until" type="date" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600 sm:col-span-2">Descripción / servicio *<input id="quotation-description" maxlength="300" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600">Monto (USD) *<input id="quotation-amount" type="number" min="0.01" step="0.01" required class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></label>
+                    <label class="text-xs font-semibold text-slate-600 sm:col-span-2 lg:col-span-3">Notas<textarea id="quotation-notes" rows="2" maxlength="1000" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm"></textarea></label>
+                </div>
+                <div class="mt-4 flex flex-wrap justify-end gap-2">
+                    <button type="button" onclick="toggleQuotationForm(false)" class="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancelar</button>
+                    <button type="submit" id="quotation-form-submit" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">Guardar cotización</button>
+                </div>
+            </form>
+
+            <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 p-5"><h2 class="font-bold text-slate-900">Cotizaciones guardadas</h2><p id="quotations-count" class="mt-1 text-xs text-slate-500">0 cotizaciones</p></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[760px] text-left text-sm">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3">Cliente / descripción</th><th class="px-4 py-3">Monto</th><th class="px-4 py-3">Válida hasta</th><th class="px-4 py-3 text-right">Acciones</th></tr></thead>
+                        <tbody id="quotations-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+                <p id="quotations-empty" class="hidden p-8 text-center text-sm text-slate-500">Aún no hay cotizaciones guardadas.</p>
+            </section>
+        </section>
 
         <section id="contracts-view" class="hidden space-y-6">
             <div class="flex justify-end">
@@ -6527,6 +6570,167 @@
             }
         }
 
+        let savedQuotations = [];
+        let editingQuotationId = null;
+
+        function quotationStorageKey() {
+            return `facturapro-quotations:${currentCompany?.id || 'empresa'}`;
+        }
+
+        function loadQuotations() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(quotationStorageKey()) || '[]');
+                savedQuotations = Array.isArray(parsed) ? parsed : [];
+            } catch (error) {
+                savedQuotations = [];
+            }
+        }
+
+        function persistQuotations() {
+            try {
+                localStorage.setItem(quotationStorageKey(), JSON.stringify(savedQuotations));
+            } catch (error) { /* sin almacenamiento */ }
+        }
+
+        function toggleQuotationForm(force) {
+            const form = document.getElementById('quotation-form');
+            const show = typeof force === 'boolean' ? force : form.classList.contains('hidden');
+            form.classList.toggle('hidden', !show);
+            if (show) document.getElementById('quotation-client').focus();
+        }
+
+        function resetQuotationForm() {
+            editingQuotationId = null;
+            document.getElementById('quotation-form').reset();
+            document.getElementById('quotation-form-submit').textContent = 'Guardar cotización';
+            document.getElementById('quotation-form').classList.add('hidden');
+        }
+
+        function renderQuotations() {
+            if (!savedQuotations.length) loadQuotations();
+            const tbody = document.getElementById('quotations-tbody');
+            if (!tbody) return;
+            document.getElementById('quotations-count').textContent = `${savedQuotations.length} cotización(es)`;
+            document.getElementById('quotations-empty').classList.toggle('hidden', savedQuotations.length > 0);
+            tbody.innerHTML = savedQuotations.map(quote => `
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(quote.client)}</div><div class="text-xs text-slate-500">${escapeHtml(quote.description)}</div></td>
+                    <td class="px-4 py-3 font-bold text-slate-800">${formatUSD(quote.amount)}</td>
+                    <td class="px-4 py-3 text-xs text-slate-500">${quote.validUntil ? formatDateReadable(quote.validUntil) : '—'}</td>
+                    <td class="px-4 py-3 text-right"><div class="inline-flex flex-wrap justify-end gap-1.5">
+                        <button type="button" onclick="printQuotation('${quote.id}')" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">PDF</button>
+                        <button type="button" onclick="editQuotation('${quote.id}')" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">Editar</button>
+                        <button type="button" onclick="convertQuotationToInvoice('${quote.id}')" class="rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600">Facturar</button>
+                        <button type="button" onclick="deleteQuotation('${quote.id}')" class="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50">Eliminar</button>
+                    </div></td>
+                </tr>`).join('');
+            lucide.createIcons();
+        }
+
+        function saveQuotation(event) {
+            event.preventDefault();
+            const quote = {
+                id: editingQuotationId || `quo-${Date.now()}`,
+                client: document.getElementById('quotation-client').value.trim(),
+                email: document.getElementById('quotation-email').value.trim(),
+                description: document.getElementById('quotation-description').value.trim(),
+                amount: Number(document.getElementById('quotation-amount').value),
+                validUntil: document.getElementById('quotation-valid-until').value,
+                notes: document.getElementById('quotation-notes').value.trim(),
+                createdAt: editingQuotationId
+                    ? (savedQuotations.find(item => item.id === editingQuotationId)?.createdAt || new Date().toISOString())
+                    : new Date().toISOString()
+            };
+            if (!quote.client || !quote.description || !(quote.amount > 0)) {
+                showToast('Completa el cliente, la descripción y un monto válido.', 'error');
+                return;
+            }
+            const index = savedQuotations.findIndex(item => item.id === quote.id);
+            if (index >= 0) savedQuotations[index] = quote; else savedQuotations.unshift(quote);
+            persistQuotations();
+            resetQuotationForm();
+            renderQuotations();
+            showToast('Cotización guardada.', 'success');
+        }
+
+        function editQuotation(id) {
+            const quote = savedQuotations.find(item => item.id === id);
+            if (!quote) return;
+            editingQuotationId = id;
+            document.getElementById('quotation-client').value = quote.client;
+            document.getElementById('quotation-email').value = quote.email || '';
+            document.getElementById('quotation-description').value = quote.description;
+            document.getElementById('quotation-amount').value = quote.amount;
+            document.getElementById('quotation-valid-until').value = quote.validUntil || '';
+            document.getElementById('quotation-notes').value = quote.notes || '';
+            document.getElementById('quotation-form-submit').textContent = 'Guardar cambios';
+            toggleQuotationForm(true);
+        }
+
+        function deleteQuotation(id) {
+            if (!confirm('¿Eliminar esta cotización?')) return;
+            savedQuotations = savedQuotations.filter(item => item.id !== id);
+            persistQuotations();
+            renderQuotations();
+            showToast('Cotización eliminada.', 'success');
+        }
+
+        function convertQuotationToInvoice(id) {
+            const quote = savedQuotations.find(item => item.id === id);
+            if (!quote) return;
+            switchTab('editor');
+            document.getElementById('client-name').value = quote.client;
+            document.getElementById('client-email').value = quote.email || '';
+            invoiceItems = [{ id: Date.now(), qty: 1, description: quote.description, price: quote.amount, itbms: true }];
+            document.getElementById('inv-notes').value = quote.notes || '';
+            renderItemsEditor();
+            updatePreview();
+            showToast('Cotización cargada en el generador de facturas.', 'success');
+        }
+
+        function printQuotation(id) {
+            const quote = savedQuotations.find(item => item.id === id);
+            if (!quote) return;
+            const area = document.getElementById('contract-print-area');
+            if (!area) return;
+            const issuerName = document.getElementById('issuer-name').value.trim() || 'Vendors, S.A.';
+            const issuerDetails = [
+                document.getElementById('issuer-ruc').value.trim(),
+                document.getElementById('issuer-dv').value.trim(),
+                document.getElementById('issuer-email').value.trim(),
+                document.getElementById('issuer-phone').value.trim(),
+                document.getElementById('issuer-address').value.trim()
+            ].filter(Boolean).map(escapeHtml);
+            area.innerHTML = `
+                <div class="contract-doc">
+                    <header class="doc-head">
+                        <div class="doc-brand"><span class="doc-mark">F</span><div><strong>FacturaPro</strong><small>Cotización comercial · Panamá · USD</small></div></div>
+                        <div class="doc-meta"><span class="doc-label">COTIZACIÓN</span><strong>${escapeHtml(quote.id)}</strong></div>
+                    </header>
+                    <section class="doc-issuer">
+                        <div><strong>${escapeHtml(issuerName)}</strong>${issuerDetails.map(line => `<p>${line}</p>`).join('')}</div>
+                        <div class="doc-dates"><p><b>Fecha:</b> ${formatDateReadable(String(quote.createdAt).slice(0, 10))}</p><p><b>Válida hasta:</b> ${quote.validUntil ? formatDateReadable(quote.validUntil) : 'Sin fecha límite'}</p></div>
+                    </section>
+                    <section class="doc-parties">
+                        <div><small>CLIENTE</small><strong>${escapeHtml(quote.client)}</strong>${quote.email ? `<p>${escapeHtml(quote.email)}</p>` : ''}</div>
+                        <div><small>SERVICIO / CONCEPTO</small><strong>${escapeHtml(quote.description)}</strong></div>
+                    </section>
+                    <table class="doc-table">
+                        <thead><tr><th>Concepto</th><th>Monto</th></tr></thead>
+                        <tbody><tr><td>${escapeHtml(quote.description)}</td><td>${formatUSD(quote.amount)}</td></tr></tbody>
+                    </table>
+                    <div class="doc-total"><span>Total</span><span>${formatUSD(quote.amount)} USD</span></div>
+                    ${quote.notes ? `<h3>Notas</h3><p style="margin:0;color:#475569">${escapeHtml(quote.notes)}</p>` : ''}
+                    <p class="doc-note">Esta cotización es una propuesta de precio y no constituye una factura. Los montos pueden variar después de la fecha de validez.</p>
+                    <footer class="doc-foot"><span>By Vendors, S.A.</span><span>vendedores.site</span><span>Documento generado por FacturaPro.</span></footer>
+                </div>`;
+            document.body.classList.add('printing-contract');
+            const cleanup = () => { document.body.classList.remove('printing-contract'); window.removeEventListener('afterprint', cleanup); };
+            window.addEventListener('afterprint', cleanup);
+            window.print();
+            setTimeout(cleanup, 2000);
+        }
+
         function toggleClientForm(force) {
             const card = document.getElementById('client-catalog-form');
             if (!card) return;
@@ -6577,6 +6781,7 @@
                 payments: document.getElementById('payments-view'),
                 billing: document.getElementById('billing-view'),
                 contracts: document.getElementById('contracts-view'),
+                quotations: document.getElementById('quotations-view'),
                 plans: document.getElementById('plans-view'),
                 team: document.getElementById('team-view'),
                 improvements: document.getElementById('mejoras-view')
@@ -6591,6 +6796,7 @@
                 payments: document.getElementById('tab-btn-payments'),
                 billing: document.getElementById('tab-btn-billing'),
                 contracts: document.getElementById('tab-btn-contracts'),
+                quotations: document.getElementById('tab-btn-quotations'),
                 plans: document.getElementById('tab-btn-plans'),
                 team: document.getElementById('tab-btn-team'),
                 improvements: document.getElementById('tab-btn-improvements')
@@ -6634,6 +6840,8 @@
                 renderReceivables();
             } else if (tabName === 'contracts') {
                 renderContracts();
+            } else if (tabName === 'quotations') {
+                renderQuotations();
             } else if (tabName === 'team') {
                 renderTeamMembers();
             } else if (tabName === 'plans') {
@@ -6654,7 +6862,7 @@
                 home: 'Inicio', editor: 'Generador y Ajustes', history: 'Historial y Facturas',
                 clients: 'Clientes', reports: 'Reportes', receivables: 'Por cobrar',
                 payments: 'Métodos de pago', billing: 'Cobros de clientes', contracts: 'Contratos',
-                plans: 'Planes', team: 'Equipo', improvements: 'Mejoras'
+                plans: 'Planes', team: 'Equipo', improvements: 'Mejoras', quotations: 'Cotizaciones'
             };
             const mobileTitle = document.getElementById('mobile-view-title');
             if (mobileTitle) mobileTitle.textContent = viewTitles[tabName] || 'FacturaPro';
