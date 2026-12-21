@@ -1,5 +1,5 @@
 module.exports = {
-    content: ['./sistema_de_facturaci_n_comercial_panam_usd_itbms.html'],
+    content: ['./facturapro.html'],
     theme: {
         extend: {
             fontFamily: {

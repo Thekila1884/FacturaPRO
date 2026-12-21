@@ -4,7 +4,7 @@ Sistema local de facturación comercial con backend Node.js y base de datos Post
 
 ## Presentación del sistema
 
-La página principal (`/`) es una presentación pública de FacturaPro con una vista ilustrativa del panel y enlaces para conocer el sistema. [`que-es-facturapro.html`](./que-es-facturapro.html) describe sus módulos y alcance. La aplicación se conserva en `/sistema_de_facturaci_n_comercial_panam_usd_itbms.html`; esta ruta abre el acceso al sistema.
+La página principal (`/`) es una presentación pública de FacturaPro con una vista ilustrativa del panel y enlaces para conocer el sistema. [`que-es-facturapro.html`](./que-es-facturapro.html) describe sus módulos y alcance. La aplicación se conserva en `/facturapro.html`; esta ruta abre el acceso al sistema.
 
 ## Requisitos
 

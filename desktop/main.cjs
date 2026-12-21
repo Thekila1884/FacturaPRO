@@ -61,7 +61,7 @@ async function createWindow() {
     backgroundColor: '#070b14',
     webPreferences: { contextIsolation: true, nodeIntegration: false },
   });
-  await mainWindow.loadURL(`http://127.0.0.1:${PORT}/sistema_de_facturaci_n_comercial_panam_usd_itbms.html`);
+  await mainWindow.loadURL(`http://127.0.0.1:${PORT}/facturapro.html`);
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url);
     return { action: 'deny' };

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import vm from 'node:vm';
 
-const html = readFileSync(new URL('./sistema_de_facturaci_n_comercial_panam_usd_itbms.html', import.meta.url), 'utf8');
+const html = readFileSync(new URL('./facturapro.html', import.meta.url), 'utf8');
 const landing = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 const inlineScript = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)][0]?.[1];
 assert.ok(inlineScript, 'The app must contain its inline script');

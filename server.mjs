@@ -9,12 +9,12 @@ import { createDailyBackup } from './backups.mjs';
 
 const scrypt = promisify(scryptCallback);
 const root = dirname(fileURLToPath(import.meta.url));
-const htmlPath = join(root, 'sistema_de_facturaci_n_comercial_panam_usd_itbms.html');
+const htmlPath = join(root, 'facturapro.html');
 const publicHtmlPaths = new Map([
     ['/', join(root, 'index.html')],
     ['/index.html', join(root, 'index.html')],
     ['/que-es-facturapro.html', join(root, 'que-es-facturapro.html')],
-    ['/sistema_de_facturaci_n_comercial_panam_usd_itbms.html', htmlPath],
+    ['/facturapro.html', htmlPath],
     ['/portal-contrato.html', join(root, 'portal-contrato.html')]
 ]);
 const cssPath = join(root, 'tailwind.css');

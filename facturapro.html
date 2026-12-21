@@ -6763,7 +6763,7 @@
             document.getElementById('payments-permissions-note')?.classList.toggle('hidden', canEdit);
         }
 
-        const VIEW_ROUTES = { home: '/inicio', editor: '/facturas', history: '/historial', clients: '/clientes', reports: '/reportes', receivables: '/por-cobrar', payments: '/metodos-de-pago', billing: '/cobros', contracts: '/contratos', plans: '/planes', team: '/equipo', improvements: '/mejoras' };
+        const VIEW_ROUTES = { home: '/inicio', editor: '/facturas', history: '/historial', clients: '/clientes', reports: '/reportes', receivables: '/por-cobrar', quotations: '/cotizaciones', payables: '/por-pagar', payments: '/metodos-de-pago', billing: '/cobros', contracts: '/contratos', plans: '/planes', team: '/equipo', improvements: '/mejoras' };
 
         function tabFromHash() {
             const hash = typeof window !== 'undefined' && window.location ? window.location.hash : '';

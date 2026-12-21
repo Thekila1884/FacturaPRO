@@ -352,7 +352,7 @@ test('local server serves the promotion page, system description, and applicatio
     assert.equal(description.status, 200);
     assert.match(await description.text(), /¿Qué es FacturaPro\?/);
 
-    const application = await fetch(`${localUrl}/sistema_de_facturaci_n_comercial_panam_usd_itbms.html`);
+    const application = await fetch(`${localUrl}/facturapro.html`);
     assert.equal(application.status, 200);
     assert.match(await application.text(), /id="auth-view"/);
 });
@@ -417,7 +417,7 @@ test('dispatches Vercel API rewrites to the requested backend path', async () =>
 
 test('serves the compiled Tailwind stylesheet without the CDN runtime', async () => {
     const [htmlResponse, cssResponse] = await Promise.all([
-        fetch(`${baseUrl}/sistema_de_facturaci_n_comercial_panam_usd_itbms.html`),
+        fetch(`${baseUrl}/facturapro.html`),
         fetch(`${baseUrl}/tailwind.css`)
     ]);
     const html = await htmlResponse.text();
@@ -434,7 +434,7 @@ test('build creates the Vercel public output directory with app assets', async (
     const [landing, description, html, css] = await Promise.all([
         readFile('public/index.html', 'utf8'),
         readFile('public/que-es-facturapro.html', 'utf8'),
-        readFile('public/sistema_de_facturaci_n_comercial_panam_usd_itbms.html', 'utf8'),
+        readFile('public/facturapro.html', 'utf8'),
         readFile('public/tailwind.css', 'utf8')
     ]);
     assert.match(landing, /Vista ilustrativa/);
