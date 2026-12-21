@@ -1552,10 +1552,10 @@
                             </div>
                             <div class="rounded-xl border border-slate-200 p-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Margen de ganancia por rango de precio</p>
-                                    <button type="button" onclick="addMarginTier()" class="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">+ Agregar rango</button>
+                                    <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Margen por rango de precio</p>
+                                    <span class="text-[10px] text-slate-400">Se configura en la lista de cotizaciones</span>
                                 </div>
-                                <div id="quotation-margin-tiers" class="mt-2 space-y-2"></div>
+                                <div id="quotation-margin-summary" class="mt-2 text-xs text-slate-500"></div>
                                 <div class="mt-3 flex flex-wrap items-center gap-4">
                                     <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
                                         <input id="quotation-show-margin" type="checkbox" onchange="renderQuotationPreview()" class="h-4 w-4 rounded border-slate-300 text-emerald-600"> Mostrar margen
@@ -1581,6 +1581,23 @@
                     </div>
                 </div>
             </form>
+
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                        <h2 class="font-bold text-slate-900">Configuración de precios</h2>
+                        <p class="mt-1 text-xs text-slate-500">Define el margen de ganancia según el rango de precio de cada ítem.</p>
+                    </div>
+                    <button type="button" onclick="toggleMarginConfig()" class="rounded-xl bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600">Configurar precios</button>
+                </div>
+                <div id="margin-config-body" class="mt-3 hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Rangos de margen</p>
+                        <button type="button" onclick="addMarginTier()" class="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">+ Agregar rango</button>
+                    </div>
+                    <div id="quotation-margin-tiers" class="mt-2 space-y-2"></div>
+                </div>
+            </section>
 
             <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <div class="border-b border-slate-100 p-5"><h2 class="font-bold text-slate-900">Cotizaciones guardadas</h2><p id="quotations-count" class="mt-1 text-xs text-slate-500">0 cotizaciones</p></div>
@@ -6726,7 +6743,21 @@
             return tier ? Number(tier.percent) || 0 : 0;
         }
 
+        function toggleMarginConfig(force) {
+            const body = document.getElementById('margin-config-body');
+            if (!body) return;
+            const show = typeof force === 'boolean' ? force : body.classList.contains('hidden');
+            body.classList.toggle('hidden', !show);
+            if (show) renderMarginTiers();
+        }
+
         function renderMarginTiers() {
+            const summary = document.getElementById('quotation-margin-summary');
+            if (summary) {
+                summary.innerHTML = quotationMarginTiers.length
+                    ? quotationMarginTiers.map(tier => `<span class="chip">$${tier.min}–$${tier.max}: ${tier.percent}%</span>`).join(' ')
+                    : 'Sin rangos configurados (margen 0%).';
+            }
             const container = document.getElementById('quotation-margin-tiers');
             if (!container) return;
             container.innerHTML = quotationMarginTiers.length === 0
