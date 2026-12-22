@@ -7158,6 +7158,13 @@
             document.getElementById('payable-due-date').value = payable.dueDate || '';
             document.getElementById('payable-method').value = payable.method || '';
             document.getElementById('payable-notes').value = payable.notes || '';
+            const savedInstallments = Array.isArray(payable.installments) ? payable.installments : [];
+            document.getElementById('payable-installments').value = savedInstallments.length > 1 ? savedInstallments.length : 1;
+            if (savedInstallments.length > 1) {
+                const gap = Math.round((Date.parse(savedInstallments[1].dueDate) - Date.parse(savedInstallments[0].dueDate)) / 86400000);
+                const frequency = document.getElementById('payable-frequency');
+                frequency.value = ['1', '7', '15', '30'].includes(String(gap)) ? String(gap) : '30';
+            }
             document.getElementById('payable-attachment-current').textContent = payable.attachment?.fileName ? `Adjunto actual: ${payable.attachment.fileName}` : '';
             togglePayableForm(true);
         }
@@ -7242,13 +7249,13 @@
             const pending = installments.filter(item => !item.paidAt);
             const paidAmount = paid.reduce((sum, item) => sum + item.amount, 0);
             const pendingAmount = pending.reduce((sum, item) => sum + item.amount, 0);
-            const progress = installments.length ? Math.round(paid.length / installments.length * 100) : (payable.status === 'Pagada' ? 100 : 0);
+            const progress = installments.length ? Math.round(paid.length / installments.length * 100) : 0;
             const today = getTodayISO();
             const stat = (label, value, tone = 'text-slate-900') => `<div class="rounded-xl border border-slate-200 p-3"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${label}</span><strong class="mt-1 block text-lg font-extrabold ${tone}">${value}</strong></div>`;
             document.getElementById('payable-detail-title').textContent = payable.provider;
             document.getElementById('payable-detail-body').innerHTML = `
                 <div class="grid gap-3 sm:grid-cols-4">
-                    ${stat('Cuotas', String(installments.length || 1))}
+                    ${stat('Cuotas', String(installments.length))}
                     ${stat('Pagadas', String(paid.length), 'text-emerald-700')}
                     ${stat('Pendientes', String(pending.length), 'text-amber-600')}
                     ${stat('Progreso', `${progress}%`, 'text-sky-600')}
