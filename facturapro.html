@@ -1484,6 +1484,16 @@
             </section>
         </section>
 
+        <div id="payable-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm" onclick="if (event.target === this) closePayableDetail()">
+            <section role="dialog" aria-modal="true" aria-labelledby="payable-detail-title" class="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+                <header class="flex items-center justify-between border-b border-slate-200 p-5">
+                    <h2 id="payable-detail-title" class="text-lg font-bold text-slate-900">Pagos del registro</h2>
+                    <button type="button" onclick="closePayableDetail()" aria-label="Cerrar" class="rounded-lg border border-slate-300 p-2 text-slate-600 hover:bg-slate-50">✕</button>
+                </header>
+                <div id="payable-detail-body" class="max-h-[70vh] overflow-y-auto p-5"></div>
+            </section>
+        </div>
+
         <div id="service-invoice-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/70 p-4 backdrop-blur-sm" onclick="if (event.target === this) closeServiceInvoiceModal()">
             <section role="dialog" aria-modal="true" aria-labelledby="service-invoice-modal-title" class="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
                 <header class="flex items-start justify-between gap-4 border-b border-slate-200 p-5">
@@ -1543,6 +1553,7 @@
                     <label class="text-xs font-semibold text-slate-600">Cada cuánto se paga
                         <select id="payable-frequency" class="mt-1 w-full rounded-md border border-slate-300 bg-white p-2 text-sm">
                             <option value="0">Pago único</option>
+                            <option value="1">Diario</option>
                             <option value="7">Semanal</option>
                             <option value="15">Quincenal</option>
                             <option value="30">Mensual</option>
@@ -7190,7 +7201,8 @@
             if (empty) empty.classList.toggle('hidden', rows.length > 0);
             tbody.innerHTML = rows.map(item => `
                 <tr class="hover:bg-slate-50">
-                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div>${item.account || item.location ? `<div class="text-[11px] text-slate-400">${escapeHtml([item.account, item.location].filter(Boolean).join(' · '))}</div>` : ''}${Array.isArray(item.installments) && item.installments.length ? `<div class="mt-2 flex flex-wrap gap-1.5">${item.installments.map((installment, index) => `<button type="button" onclick="payPayableInstallment('${item.id}',${index})" title="${installment.paidAt ? `Pagada el ${formatDateReadable(installment.paidAt)}` : 'Marcar cuota como pagada'}" class="rounded-full border px-2 py-0.5 text-[10px] font-semibold ${installment.paidAt ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : installment.dueDate < today ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-300 bg-slate-50 text-slate-600'}">${formatDateReadable(installment.dueDate)} · ${formatUSD(installment.amount)}${installment.paidAt ? ' ✓' : ''}</button>`).join('')}</div>` : ''}${item.attachment?.fileName ? `<button type="button" onclick="downloadPayableAttachment('${item.id}')" class="mt-1 rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Ver adjunto</button>` : ''}</td>
+                    <td class="px-4 py-3"><div class="font-semibold text-slate-800">${escapeHtml(item.provider)}</div><div class="text-xs text-slate-500">${escapeHtml(item.concept)}${item.notes ? ` · ${escapeHtml(item.notes)}` : ''}</div>${item.account || item.location ? `<div class="text-[11px] text-slate-400">${escapeHtml([item.account, item.location].filter(Boolean).join(' · '))}</div>` : ''}<button type="button" onclick="openPayableDetail('${item.id}')" class="mt-1 rounded border border-slate-300 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 hover:bg-slate-50">Ver pagos${Array.isArray(item.installments) && item.installments.length ? ` (${item.installments.filter(inst => inst.paidAt).length}/${item.installments.length})` : ''}</button>
+                ${Array.isArray(item.installments) && item.installments.length ? `<div class="mt-2 flex flex-wrap gap-1.5">${item.installments.map((installment, index) => `<button type="button" onclick="payPayableInstallment('${item.id}',${index})" title="${installment.paidAt ? `Pagada el ${formatDateReadable(installment.paidAt)}` : 'Marcar cuota como pagada'}" class="rounded-full border px-2 py-0.5 text-[10px] font-semibold ${installment.paidAt ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : installment.dueDate < today ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-slate-300 bg-slate-50 text-slate-600'}">${formatDateReadable(installment.dueDate)} · ${formatUSD(installment.amount)}${installment.paidAt ? ' ✓' : ''}</button>`).join('')}</div>` : ''}${item.attachment?.fileName ? `<button type="button" onclick="downloadPayableAttachment('${item.id}')" class="mt-1 rounded border border-emerald-300 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-50">Ver adjunto</button>` : ''}</td>
                     <td class="px-4 py-3 font-bold text-slate-800">${formatUSD(item.amount)}</td>
                     <td class="px-4 py-3 text-xs ${item.status === 'Pendiente' && item.dueDate && item.dueDate < today ? 'font-bold text-rose-600' : 'text-slate-500'}">${item.dueDate ? formatDateReadable(item.dueDate) : '—'}</td>
                     <td class="px-4 py-3 text-xs text-slate-500">${escapeHtml(item.method || '—')}</td>
@@ -7201,6 +7213,60 @@
                         <button type="button" onclick="deletePayable('${item.id}')" class="rounded border border-rose-200 px-2 py-1 text-[10px] font-bold text-rose-700 hover:bg-rose-50">Eliminar</button>
                     </div></td>
                 </tr>`).join('');
+        }
+
+        let viewingPayableId = null;
+
+        function openPayableDetail(id) {
+            viewingPayableId = id;
+            renderPayableDetail();
+            document.getElementById('payable-detail-modal').classList.remove('hidden');
+        }
+
+        function closePayableDetail() {
+            viewingPayableId = null;
+            document.getElementById('payable-detail-modal').classList.add('hidden');
+        }
+
+        function renderPayableDetail() {
+            const payable = savedPayables.find(item => item.id === viewingPayableId);
+            if (!payable) return;
+            const installments = Array.isArray(payable.installments) ? payable.installments : [];
+            const paid = installments.filter(item => item.paidAt);
+            const pending = installments.filter(item => !item.paidAt);
+            const paidAmount = paid.reduce((sum, item) => sum + item.amount, 0);
+            const pendingAmount = pending.reduce((sum, item) => sum + item.amount, 0);
+            const progress = installments.length ? Math.round(paid.length / installments.length * 100) : (payable.status === 'Pagada' ? 100 : 0);
+            const today = getTodayISO();
+            const stat = (label, value, tone = 'text-slate-900') => `<div class="rounded-xl border border-slate-200 p-3"><span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${label}</span><strong class="mt-1 block text-lg font-extrabold ${tone}">${value}</strong></div>`;
+            document.getElementById('payable-detail-title').textContent = payable.provider;
+            document.getElementById('payable-detail-body').innerHTML = `
+                <div class="grid gap-3 sm:grid-cols-4">
+                    ${stat('Cuotas', String(installments.length || 1))}
+                    ${stat('Pagadas', String(paid.length), 'text-emerald-700')}
+                    ${stat('Pendientes', String(pending.length), 'text-amber-600')}
+                    ${stat('Progreso', `${progress}%`, 'text-sky-600')}
+                </div>
+                <div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-200"><div class="h-full rounded-full bg-emerald-600" style="width:${progress}%"></div></div>
+                <div class="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">
+                    <span>Pagado: <b class="text-slate-700">${formatUSD(paidAmount)}</b></span>
+                    <span>Pendiente: <b class="text-slate-700">${formatUSD(pendingAmount)}</b></span>
+                    ${payable.method ? `<span>Método: <b class="text-slate-700">${escapeHtml(payable.method)}</b></span>` : ''}
+                </div>
+                ${installments.length ? `
+                    <table class="mt-4 w-full text-left text-sm">
+                        <thead class="text-[10px] uppercase text-slate-500"><tr><th class="py-2">#</th><th class="py-2">Fecha</th><th class="py-2">Monto</th><th class="py-2">Estado</th><th class="py-2 text-right">Acción</th></tr></thead>
+                        <tbody class="divide-y divide-slate-100">${installments.map((installment, index) => `
+                            <tr>
+                                <td class="py-2 text-xs text-slate-500">${index + 1}</td>
+                                <td class="py-2 text-xs ${!installment.paidAt && installment.dueDate < today ? 'font-bold text-rose-600' : 'text-slate-600'}">${formatDateReadable(installment.dueDate)}</td>
+                                <td class="py-2 text-xs font-semibold text-slate-700">${formatUSD(installment.amount)}</td>
+                                <td class="py-2 text-xs">${installment.paidAt ? `<span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Pagada ${formatDateReadable(installment.paidAt)}</span>` : `<span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Pendiente</span>`}</td>
+                                <td class="py-2 text-right"><button type="button" onclick="payPayableInstallment('${payable.id}',${index})" class="rounded border border-slate-300 px-2 py-1 text-[10px] font-bold text-slate-600 hover:bg-slate-50">${installment.paidAt ? 'Desmarcar' : 'Registrar pago'}</button></td>
+                            </tr>`).join('')}</tbody>
+                    </table>`
+                    : '<p class="mt-4 rounded-xl border border-dashed border-slate-200 p-5 text-center text-sm text-slate-500">Este registro no tiene cuotas programadas.</p>'}
+                <p class="mt-3 text-[11px] text-slate-400">${[payable.account, payable.location, payable.instructions].filter(Boolean).map(escapeHtml).join(' · ')}</p>`;
         }
 
         async function payPayableInstallment(id, index) {
@@ -7223,6 +7289,7 @@
             try {
                 await persistPayables();
                 renderPayables();
+                if (viewingPayableId) renderPayableDetail();
             } catch (error) {
                 showToast(error.message, 'error');
             }
